@@ -7,7 +7,7 @@ declare global {
     chrome?: {
       bookmarks?: {
         getTree(callback?: (results: any[]) => void): Promise<any[]>;
-        create(bookmark: { parentId?: string; title: string; url?: string }): Promise<any>;
+        create(bookmark: { parentId?: string; title: string; url?: string; index?: number }): Promise<any>;
         update(id: string, changes: { title?: string; url?: string }): Promise<any>;
         remove(id: string): Promise<void>;
         removeTree(id: string): Promise<void>;
@@ -53,13 +53,14 @@ export class ChromeBookmarkAdapter implements BookmarkProvider {
     return tree.map((n: any) => this.transformChromeNode(n));
   }
 
-  async createFolder(parentId: string | null, title: string): Promise<BookmarkNode> {
+  async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
     if (!this.isAvailable()) {
-      return this.fallbackAdapter.createFolder(parentId, title);
+      return this.fallbackAdapter.createFolder(parentId, title, index);
     }
     const created = await window.chrome!.bookmarks!.create({
       parentId: parentId || undefined,
       title,
+      index,
     });
     return this.transformChromeNode(created);
   }
@@ -68,15 +69,17 @@ export class ChromeBookmarkAdapter implements BookmarkProvider {
     parentId: string | null,
     title: string,
     url: string,
-    favicon?: string
+    favicon?: string,
+    index?: number
   ): Promise<BookmarkNode> {
     if (!this.isAvailable()) {
-      return this.fallbackAdapter.createBookmark(parentId, title, url, favicon);
+      return this.fallbackAdapter.createBookmark(parentId, title, url, favicon, index);
     }
     const created = await window.chrome!.bookmarks!.create({
       parentId: parentId || undefined,
       title,
       url,
+      index,
     });
     const transformed = this.transformChromeNode(created);
     if (favicon) transformed.favicon = favicon;

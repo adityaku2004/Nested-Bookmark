@@ -10,6 +10,8 @@ import {
   MoreVertical,
   GripVertical,
   Plus,
+  FolderPlus,
+  Trash2,
 } from 'lucide-react';
 
 interface BookmarkFolderProps {
@@ -26,6 +28,8 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
     setSelectedNodeId,
     openContextMenu,
     openAddBookmarkDialog,
+    openCreateFolderDialog,
+    openDeleteDialog,
     setDragItem,
     handleDrop,
   } = useBookmarks();
@@ -185,6 +189,36 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
+
+          {/* Quick add subfolder inside this folder */}
+          <button
+            id={`quick-add-subfolder-${node.id}`}
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              openCreateFolderDialog(node.id);
+            }}
+            className="p-1 rounded text-slate-400 hover:text-cyan-400 hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all"
+            title="Add subfolder to this folder"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Quick delete folder (non-root) */}
+          {node.id !== 'root-bookmarks' && (
+            <button
+              id={`quick-delete-folder-${node.id}`}
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                openDeleteDialog(node);
+              }}
+              className="p-1 rounded text-slate-400 hover:text-red-400 hover:bg-red-500/10 opacity-0 group-hover:opacity-100 transition-all"
+              title="Delete folder"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           {/* Context menu */}
           <button

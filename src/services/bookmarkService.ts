@@ -52,17 +52,18 @@ class BookmarkService {
     return this.getProvider().getTree();
   }
 
-  async createFolder(parentId: string | null, title: string): Promise<BookmarkNode> {
-    return this.getProvider().createFolder(parentId, title);
+  async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
+    return this.getProvider().createFolder(parentId, title, index);
   }
 
   async createBookmark(
     parentId: string | null,
     title: string,
     url: string,
-    favicon?: string
+    favicon?: string,
+    index?: number
   ): Promise<BookmarkNode> {
-    return this.getProvider().createBookmark(parentId, title, url, favicon);
+    return this.getProvider().createBookmark(parentId, title, url, favicon, index);
   }
 
   async updateBookmark(id: string, changes: Partial<BookmarkNode>): Promise<BookmarkNode> {

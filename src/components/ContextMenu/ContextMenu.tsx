@@ -144,10 +144,10 @@ export const ContextMenu: React.FC = () => {
             id="ctx-folder-delete"
             type="button"
             onClick={() => openDeleteDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors text-left font-medium"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete</span>
+            <span>Delete Folder</span>
           </button>
         </>
       )}
@@ -181,6 +181,15 @@ export const ContextMenu: React.FC = () => {
           >
             <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
             <span>Open in New Tab</span>
+          </button>
+          <button
+            id="ctx-bm-add-folder-after"
+            type="button"
+            onClick={() => openCreateFolderDialog(node.parentId, node.id)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/20 hover:text-cyan-300 transition-colors text-left"
+          >
+            <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Add Folder After</span>
           </button>
           <button
             id="ctx-bm-copy-url"

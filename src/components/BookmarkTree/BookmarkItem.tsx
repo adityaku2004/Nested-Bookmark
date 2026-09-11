@@ -9,6 +9,7 @@ import {
   MoreVertical,
   GripVertical,
   Copy,
+  FolderPlus,
 } from 'lucide-react';
 
 interface BookmarkItemProps {
@@ -25,6 +26,7 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
   const {
     openBookmark,
     openContextMenu,
+    openCreateFolderDialog,
     setSelectedNodeId,
     toggleFavorite,
     addToast,
@@ -215,6 +217,20 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
           title="Copy URL"
         >
           <Copy className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Quick add folder after this bookmark */}
+        <button
+          id={`add-folder-after-btn-${node.id}`}
+          type="button"
+          onClick={e => {
+            e.stopPropagation();
+            openCreateFolderDialog(node.parentId, node.id);
+          }}
+          className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all hidden sm:inline-flex"
+          title="Add folder after this bookmark"
+        >
+          <FolderPlus className="w-3.5 h-3.5" />
         </button>
 
         {/* Context menu button */}

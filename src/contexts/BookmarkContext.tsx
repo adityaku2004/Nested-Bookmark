@@ -48,7 +48,12 @@ interface BookmarkContextType {
 
   // CRUD Operations
   createBookmark: (parentId: string | null, title: string, url: string, favicon?: string) => Promise<BookmarkNode | null>;
-  createFolder: (parentId: string | null, title: string) => Promise<BookmarkNode | null>;
+  createFolder: (
+    parentId: string | null,
+    title: string,
+    insertAfterId?: string | null,
+    targetIndex?: number
+  ) => Promise<BookmarkNode | null>;
   renameNode: (id: string, newTitle: string) => Promise<void>;
   deleteNode: (id: string) => Promise<void>;
   moveNode: (id: string, destParentId: string | null, index?: number) => Promise<boolean>;
@@ -75,7 +80,8 @@ interface BookmarkContextType {
 
   isCreateFolderOpen: boolean;
   createFolderParentId: string | null;
-  openCreateFolderDialog: (parentId?: string | null) => void;
+  createFolderInsertAfterId: string | null;
+  openCreateFolderDialog: (parentId?: string | null, insertAfterId?: string | null) => void;
   closeCreateFolderDialog: () => void;
 
   nodeToMove: BookmarkNode | null;
@@ -136,6 +142,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
 
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState<boolean>(false);
   const [createFolderParentId, setCreateFolderParentId] = useState<string | null>(null);
+  const [createFolderInsertAfterId, setCreateFolderInsertAfterId] = useState<string | null>(null);
 
   const [nodeToMove, setNodeToMove] = useState<BookmarkNode | null>(null);
   const [nodeToDelete, setNodeToDelete] = useState<BookmarkNode | null>(null);
@@ -280,15 +287,27 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     setAddBookmarkParentId(null);
   }, []);
 
-  const openCreateFolderDialog = useCallback((parentId?: string | null) => {
-    setCreateFolderParentId(parentId !== undefined ? parentId : selectedFolderId || 'root-bookmarks');
-    setIsCreateFolderOpen(true);
-    closeContextMenu();
-  }, [selectedFolderId, closeContextMenu]);
+  const openCreateFolderDialog = useCallback(
+    (parentId?: string | null, insertAfterId?: string | null) => {
+      let resolvedParentId = parentId;
+      if (!resolvedParentId && insertAfterId) {
+        const itemNode = findNodeById(tree, insertAfterId);
+        resolvedParentId = itemNode?.parentId || 'root-bookmarks';
+      }
+      setCreateFolderParentId(
+        resolvedParentId !== undefined ? resolvedParentId : selectedFolderId || 'root-bookmarks'
+      );
+      setCreateFolderInsertAfterId(insertAfterId || null);
+      setIsCreateFolderOpen(true);
+      closeContextMenu();
+    },
+    [tree, selectedFolderId, closeContextMenu]
+  );
 
   const closeCreateFolderDialog = useCallback(() => {
     setIsCreateFolderOpen(false);
     setCreateFolderParentId(null);
+    setCreateFolderInsertAfterId(null);
   }, []);
 
   const openMoveDialog = useCallback((node: BookmarkNode) => {
@@ -336,21 +355,43 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   );
 
   const createFolder = useCallback(
-    async (parentId: string | null, title: string) => {
+    async (
+      parentId: string | null,
+      title: string,
+      insertAfterId?: string | null,
+      targetIndex?: number
+    ) => {
       try {
-        const created = await bookmarkService.createFolder(parentId, title);
+        let indexToUse = targetIndex;
+        if (insertAfterId && parentId) {
+          const parentNode = findNodeById(tree, parentId);
+          if (parentNode && parentNode.children) {
+            const afterIdx = parentNode.children.findIndex(c => c.id === insertAfterId);
+            if (afterIdx !== -1) {
+              indexToUse = afterIdx + 1;
+            }
+          }
+        }
+
+        const created = await bookmarkService.createFolder(parentId, title, indexToUse);
         await refreshTree();
         if (parentId) expandFolder(parentId);
         expandFolder(created.id);
         setSelectedFolderId(created.id);
-        addToast(`Folder "${created.title}" created`, 'success');
+
+        const afterItem = insertAfterId ? findNodeById(tree, insertAfterId) : null;
+        if (afterItem) {
+          addToast(`Folder "${created.title}" added after "${afterItem.title}"`, 'success');
+        } else {
+          addToast(`Folder "${created.title}" created`, 'success');
+        }
         return created;
       } catch (err: any) {
         addToast(err.message || 'Unable to create folder', 'error');
         return null;
       }
     },
-    [refreshTree, expandFolder, addToast]
+    [tree, refreshTree, expandFolder, addToast]
   );
 
   const renameNode = useCallback(
@@ -452,7 +493,13 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       if (sourceId === targetId) return;
 
       const targetNode = findNodeById(tree, targetId);
-      if (!targetNode) return;
+      const sourceNode = findNodeById(tree, sourceId);
+      if (!targetNode || !sourceNode) return;
+
+      if (sourceNode.type === 'folder' && isDescendant(tree, sourceId, targetId)) {
+        addToast('Cannot drop a folder into its own descendant', 'error');
+        return;
+      }
 
       if (position === 'inside') {
         if (targetNode.type !== 'folder') return;
@@ -463,16 +510,29 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         const parentNode = destParentId ? findNodeById(tree, destParentId) : null;
         const children = parentNode?.children || tree;
         const targetIdx = children.findIndex(c => c.id === targetId);
+        const sourceIdx = children.findIndex(c => c.id === sourceId);
 
         let newIdx = targetIdx;
+        const isSameParent = sourceNode.parentId === destParentId;
+
         if (position === 'after') {
-          newIdx = targetIdx + 1;
+          if (isSameParent && sourceIdx !== -1 && sourceIdx < targetIdx) {
+            newIdx = targetIdx;
+          } else {
+            newIdx = targetIdx + 1;
+          }
+        } else if (position === 'before') {
+          if (isSameParent && sourceIdx !== -1 && sourceIdx < targetIdx) {
+            newIdx = Math.max(0, targetIdx - 1);
+          } else {
+            newIdx = targetIdx;
+          }
         }
 
         await moveNode(sourceId, destParentId, newIdx);
       }
     },
-    [tree, moveNode]
+    [tree, moveNode, addToast]
   );
 
   // Global keyboard shortcuts
@@ -562,6 +622,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       closeAddBookmarkDialog,
       isCreateFolderOpen,
       createFolderParentId,
+      createFolderInsertAfterId,
       openCreateFolderDialog,
       closeCreateFolderDialog,
       nodeToMove,
@@ -618,6 +679,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       closeAddBookmarkDialog,
       isCreateFolderOpen,
       createFolderParentId,
+      createFolderInsertAfterId,
       openCreateFolderDialog,
       closeCreateFolderDialog,
       nodeToMove,

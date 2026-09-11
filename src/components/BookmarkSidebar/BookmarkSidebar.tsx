@@ -24,6 +24,7 @@ export const BookmarkSidebar: React.FC = () => {
     expandedFolderIds,
     toggleFolder,
     openCreateFolderDialog,
+    openContextMenu,
   } = useBookmarks();
 
   const allBookmarks = flattenBookmarks(tree);
@@ -73,6 +74,7 @@ export const BookmarkSidebar: React.FC = () => {
             setSelectedFolderId(folder.id);
             toggleFolder(folder.id);
           }}
+          onContextMenu={e => openContextMenu(e, folder)}
           style={{ paddingLeft: `${indentPadding}px` }}
           className={`flex items-center justify-between pr-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer group select-none ${
             isSelected

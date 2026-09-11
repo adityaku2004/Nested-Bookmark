@@ -289,7 +289,7 @@ export class MockBookmarkAdapter implements BookmarkProvider {
     return JSON.parse(JSON.stringify(this.tree));
   }
 
-  async createFolder(parentId: string | null, title: string): Promise<BookmarkNode> {
+  async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
     const newFolder: BookmarkNode = {
       id: `folder-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       type: 'folder',
@@ -305,12 +305,20 @@ export class MockBookmarkAdapter implements BookmarkProvider {
       const parent = findNodeById(this.tree, targetParentId);
       if (parent) {
         if (!parent.children) parent.children = [];
-        parent.children.push(newFolder);
+        if (typeof index === 'number' && index >= 0 && index <= parent.children.length) {
+          parent.children.splice(index, 0, newFolder);
+        } else {
+          parent.children.push(newFolder);
+        }
       } else {
         this.tree.push(newFolder);
       }
     } else {
-      this.tree.push(newFolder);
+      if (typeof index === 'number' && index >= 0 && index <= this.tree.length) {
+        this.tree.splice(index, 0, newFolder);
+      } else {
+        this.tree.push(newFolder);
+      }
     }
 
     this.saveToStorage();
@@ -321,7 +329,8 @@ export class MockBookmarkAdapter implements BookmarkProvider {
     parentId: string | null,
     title: string,
     url: string,
-    favicon?: string
+    favicon?: string,
+    index?: number
   ): Promise<BookmarkNode> {
     const newBookmark: BookmarkNode = {
       id: `bm-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -341,7 +350,11 @@ export class MockBookmarkAdapter implements BookmarkProvider {
       const parent = findNodeById(this.tree, targetParentId);
       if (parent) {
         if (!parent.children) parent.children = [];
-        parent.children.push(newBookmark);
+        if (typeof index === 'number' && index >= 0 && index <= parent.children.length) {
+          parent.children.splice(index, 0, newBookmark);
+        } else {
+          parent.children.push(newBookmark);
+        }
       } else {
         this.tree[0].children = this.tree[0].children || [];
         this.tree[0].children.push(newBookmark);

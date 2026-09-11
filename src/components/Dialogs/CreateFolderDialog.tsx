@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { FolderSelector } from '../FolderSelector/FolderSelector';
-import { FolderPlus, X } from 'lucide-react';
+import { findNodeById } from '../../utils/treeUtils';
+import { FolderPlus, X, Bookmark } from 'lucide-react';
 
 export const CreateFolderDialog: React.FC = () => {
   const {
@@ -9,19 +10,24 @@ export const CreateFolderDialog: React.FC = () => {
     closeCreateFolderDialog,
     tree,
     createFolderParentId,
+    createFolderInsertAfterId,
     createFolder,
   } = useBookmarks();
 
   const [folderName, setFolderName] = useState('');
   const [parentFolderId, setParentFolderId] = useState<string>('root-bookmarks');
+  const [placeAfterBookmark, setPlaceAfterBookmark] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  const afterNode = createFolderInsertAfterId ? findNodeById(tree, createFolderInsertAfterId) : null;
 
   useEffect(() => {
     if (isCreateFolderOpen) {
       setFolderName('');
       setParentFolderId(createFolderParentId || 'root-bookmarks');
+      setPlaceAfterBookmark(true);
     }
-  }, [isCreateFolderOpen, createFolderParentId]);
+  }, [isCreateFolderOpen, createFolderParentId, createFolderInsertAfterId]);
 
   if (!isCreateFolderOpen) return null;
 
@@ -30,7 +36,12 @@ export const CreateFolderDialog: React.FC = () => {
     if (!folderName.trim()) return;
 
     setSubmitting(true);
-    const result = await createFolder(parentFolderId, folderName.trim());
+    const insertAfter =
+      placeAfterBookmark && parentFolderId === (afterNode?.parentId || createFolderParentId)
+        ? createFolderInsertAfterId
+        : null;
+
+    const result = await createFolder(parentFolderId, folderName.trim(), insertAfter);
     setSubmitting(false);
 
     if (result) {
@@ -55,8 +66,12 @@ export const CreateFolderDialog: React.FC = () => {
               <FolderPlus className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">New Folder</h2>
-              <p className="text-xs text-slate-400">Create a nested folder in your tree</p>
+              <h2 className="text-sm font-semibold text-white">
+                {afterNode ? 'Add Folder After Bookmark' : 'New Folder'}
+              </h2>
+              <p className="text-xs text-slate-400">
+                {afterNode ? `Insert folder directly after "${afterNode.title}"` : 'Create a nested folder in your tree'}
+              </p>
             </div>
           </div>
           <button
@@ -70,6 +85,27 @@ export const CreateFolderDialog: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {afterNode && (
+            <div className="p-2.5 rounded-lg border border-cyan-500/30 bg-cyan-950/40 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Bookmark className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span className="text-slate-300 truncate">
+                  Placing after <strong className="text-white font-medium">"{afterNode.title}"</strong>
+                </span>
+              </div>
+              <label className="flex items-center gap-1.5 cursor-pointer shrink-0 text-[11px] text-cyan-300 select-none">
+                <input
+                  type="checkbox"
+                  id="toggle-place-after-bookmark"
+                  checked={placeAfterBookmark}
+                  onChange={e => setPlaceAfterBookmark(e.target.checked)}
+                  className="rounded border-slate-700 bg-slate-900 text-cyan-500 focus:ring-0"
+                />
+                <span>Keep order</span>
+              </label>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
               Folder Name <span className="text-rose-400">*</span>
