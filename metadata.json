@@ -1,0 +1,6 @@
+{
+  "name": "Cross-Browser Bookmark Manager",
+  "description": "A cross-browser bookmark manager browser extension frontend supporting Chrome and Firefox with recursive folder hierarchy, drag-and-drop, search, and current-page popup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,237 @@
+import React from 'react';
+import { useBookmarks } from '../../contexts/BookmarkContext';
+import { getNodePath, formatUrlPreview, getFaviconUrl } from '../../utils/treeUtils';
+import {
+  X,
+  Globe,
+  Folder,
+  Calendar,
+  Eye,
+  Star,
+  ExternalLink,
+  Copy,
+  Edit3,
+  CornerUpRight,
+  Trash2,
+} from 'lucide-react';
+
+export const BookmarkDetailsPanel: React.FC = () => {
+  const {
+    tree,
+    selectedNode,
+    setSelectedNodeId,
+    openBookmark,
+    toggleFavorite,
+    openMoveDialog,
+    openRenameDialog,
+    openDeleteDialog,
+    addToast,
+  } = useBookmarks();
+
+  if (!selectedNode) return null;
+
+  const isFolder = selectedNode.type === 'folder';
+  const path = getNodePath(tree, selectedNode.id);
+  const breadcrumb = path.map(p => p.title).join(' / ');
+  const faviconSrc = !isFolder ? getFaviconUrl(selectedNode.url, selectedNode.favicon) : undefined;
+  const cleanUrl = !isFolder ? formatUrlPreview(selectedNode.url) : '';
+
+  const dateAddedStr = selectedNode.dateAdded
+    ? new Date(selectedNode.dateAdded).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Unknown';
+
+  const dateModStr = selectedNode.dateModified
+    ? new Date(selectedNode.dateModified).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : dateAddedStr;
+
+  const handleCopyUrl = () => {
+    if (selectedNode.url) {
+      navigator.clipboard.writeText(selectedNode.url);
+      addToast('URL copied to clipboard', 'info');
+    }
+  };
+
+  return (
+    <aside
+      id="bookmark-details-panel"
+      className="w-80 border-l border-slate-800/80 bg-slate-950/90 flex flex-col shrink-0 h-[calc(100vh-3.5rem)] select-none text-xs text-slate-300 animate-in slide-in-from-right-4 duration-150"
+    >
+      {/* Panel Header */}
+      <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
+        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          {isFolder ? 'Folder Details' : 'Bookmark Details'}
+        </span>
+        <button
+          id="close-details-panel-btn"
+          type="button"
+          onClick={() => setSelectedNodeId(null)}
+          className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+        {/* Favicon & Title */}
+        <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+          <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
+            {isFolder ? (
+              <Folder className="w-4 h-4 text-amber-400" />
+            ) : faviconSrc ? (
+              <img
+                src={faviconSrc}
+                alt=""
+                className="w-4 h-4 object-contain"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <Globe className="w-4 h-4 text-blue-400" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="font-semibold text-white text-sm break-words">
+              {selectedNode.title}
+            </h3>
+            {cleanUrl && (
+              <p className="text-[11px] text-slate-400 truncate mt-0.5">{cleanUrl}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="grid grid-cols-2 gap-2">
+          {!isFolder && (
+            <>
+              <button
+                type="button"
+                onClick={() => openBookmark(selectedNode.url, true)}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors shadow-sm shadow-blue-900/30"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Link</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyUrl}
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-medium transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy URL</span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => openRenameDialog(selectedNode)}
+            className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-medium transition-colors"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+            <span>Rename</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openMoveDialog(selectedNode)}
+            className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-medium transition-colors"
+          >
+            <CornerUpRight className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Move</span>
+          </button>
+        </div>
+
+        {/* Metadata Details List */}
+        <div className="space-y-3 pt-2">
+          {!isFolder && selectedNode.url && (
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
+                Full URL
+              </span>
+              <a
+                href={selectedNode.url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-blue-400 hover:underline break-all block p-2 rounded-lg bg-slate-950/60 border border-slate-800/80 font-mono"
+              >
+                {selectedNode.url}
+              </a>
+            </div>
+          )}
+
+          <div>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mb-1">
+              Folder Location
+            </span>
+            <div className="flex items-center gap-1.5 p-2 rounded-lg bg-slate-950/60 border border-slate-800/80 text-xs text-slate-300">
+              <Folder className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">{breadcrumb || 'Root'}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-1">
+              <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Added</span>
+              </div>
+              <p className="text-white font-medium text-[11px] truncate">{dateAddedStr}</p>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-1">
+              <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                <Eye className="w-3.5 h-3.5" />
+                <span>Visits</span>
+              </div>
+              <p className="text-white font-medium text-[11px]">{selectedNode.visitCount || 0} times</p>
+            </div>
+          </div>
+
+          {!isFolder && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => toggleFavorite(selectedNode.id)}
+                className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg border font-medium transition-colors ${
+                  selectedNode.favorite
+                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <Star
+                  className={`w-4 h-4 ${selectedNode.favorite ? 'fill-amber-400 text-amber-400' : ''}`}
+                />
+                <span>{selectedNode.favorite ? 'Favorited' : 'Mark as Favorite'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Delete Destructive Footer */}
+      <div className="p-4 border-t border-slate-800/80 bg-slate-950/60">
+        <button
+          id="details-delete-btn"
+          type="button"
+          onClick={() => openDeleteDialog(selectedNode)}
+          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-red-900/40 bg-red-950/20 text-red-400 hover:bg-red-900/30 hover:text-red-300 font-medium transition-colors"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>Delete {isFolder ? 'Folder' : 'Bookmark'}</span>
+        </button>
+      </div>
+    </aside>
+  );
+};

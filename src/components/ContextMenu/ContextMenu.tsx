@@ -1,0 +1,239 @@
+import React, { useEffect, useRef } from 'react';
+import { useBookmarks } from '../../contexts/BookmarkContext';
+import {
+  ExternalLink,
+  FolderPlus,
+  BookmarkPlus,
+  Edit3,
+  CornerUpRight,
+  Trash2,
+  Copy,
+  Globe,
+  Star,
+} from 'lucide-react';
+
+export const ContextMenu: React.FC = () => {
+  const {
+    contextMenu,
+    closeContextMenu,
+    openAddBookmarkDialog,
+    openCreateFolderDialog,
+    openMoveDialog,
+    openDeleteDialog,
+    openRenameDialog,
+    openBookmark,
+    toggleFavorite,
+    addToast,
+  } = useBookmarks();
+
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        closeContextMenu();
+      }
+    };
+
+    if (contextMenu.isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [contextMenu.isOpen, closeContextMenu]);
+
+  if (!contextMenu.isOpen) return null;
+
+  const { node, isBackground } = contextMenu;
+  const isFolder = node?.type === 'folder';
+
+  // Calculate position constrained within viewport
+  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
+  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const menuWidth = 190;
+  const menuHeight = 240;
+
+  const left = Math.min(contextMenu.x, viewportWidth - menuWidth - 10);
+  const top = Math.min(contextMenu.y, viewportHeight - menuHeight - 10);
+
+  const handleCopyUrl = () => {
+    if (node?.url) {
+      navigator.clipboard.writeText(node.url);
+      addToast('URL copied to clipboard', 'info');
+    }
+    closeContextMenu();
+  };
+
+  return (
+    <div
+      ref={menuRef}
+      id="bookmark-context-menu"
+      style={{ left: `${left}px`, top: `${top}px` }}
+      className="fixed z-50 w-48 rounded-xl border border-slate-700/80 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl shadow-black/80 text-slate-200 text-xs animate-in fade-in zoom-in-95 duration-100 select-none"
+    >
+      {/* Background or Empty Area Menu */}
+      {isBackground && (
+        <>
+          <button
+            id="ctx-bg-new-folder"
+            type="button"
+            onClick={() => openCreateFolderDialog(null)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+          >
+            <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
+            <span>New Folder</span>
+          </button>
+          <button
+            id="ctx-bg-add-bookmark"
+            type="button"
+            onClick={() => openAddBookmarkDialog(null)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+          >
+            <BookmarkPlus className="w-3.5 h-3.5 text-blue-400" />
+            <span>Add Bookmark</span>
+          </button>
+        </>
+      )}
+
+      {/* Folder Context Menu */}
+      {!isBackground && node && isFolder && (
+        <>
+          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate">
+            📁 {node.title}
+          </div>
+          <button
+            id="ctx-folder-new-folder"
+            type="button"
+            onClick={() => openCreateFolderDialog(node.id)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+          >
+            <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
+            <span>New Subfolder</span>
+          </button>
+          <button
+            id="ctx-folder-add-bookmark"
+            type="button"
+            onClick={() => openAddBookmarkDialog(node.id)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+          >
+            <BookmarkPlus className="w-3.5 h-3.5 text-blue-400" />
+            <span>Add Bookmark Here</span>
+          </button>
+          <div className="h-px bg-slate-800 my-1" />
+          <button
+            id="ctx-folder-rename"
+            type="button"
+            onClick={() => openRenameDialog(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+            <span>Rename</span>
+          </button>
+          <button
+            id="ctx-folder-move"
+            type="button"
+            onClick={() => openMoveDialog(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+          >
+            <CornerUpRight className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Move</span>
+          </button>
+          <div className="h-px bg-slate-800 my-1" />
+          <button
+            id="ctx-folder-delete"
+            type="button"
+            onClick={() => openDeleteDialog(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors text-left"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete</span>
+          </button>
+        </>
+      )}
+
+      {/* Bookmark Context Menu */}
+      {!isBackground && node && !isFolder && (
+        <>
+          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate">
+            🔖 {node.title}
+          </div>
+          <button
+            id="ctx-bm-open"
+            type="button"
+            onClick={() => {
+              openBookmark(node.url, false);
+              closeContextMenu();
+            }}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+          >
+            <Globe className="w-3.5 h-3.5 text-blue-400" />
+            <span>Open</span>
+          </button>
+          <button
+            id="ctx-bm-open-new-tab"
+            type="button"
+            onClick={() => {
+              openBookmark(node.url, true);
+              closeContextMenu();
+            }}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Open in New Tab</span>
+          </button>
+          <button
+            id="ctx-bm-copy-url"
+            type="button"
+            onClick={handleCopyUrl}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+          >
+            <Copy className="w-3.5 h-3.5 text-slate-400" />
+            <span>Copy URL</span>
+          </button>
+          <button
+            id="ctx-bm-toggle-favorite"
+            type="button"
+            onClick={() => {
+              toggleFavorite(node.id);
+              closeContextMenu();
+            }}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+          >
+            <Star className={`w-3.5 h-3.5 ${node.favorite ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}`} />
+            <span>{node.favorite ? 'Unfavorite' : 'Favorite'}</span>
+          </button>
+          <div className="h-px bg-slate-800 my-1" />
+          <button
+            id="ctx-bm-move"
+            type="button"
+            onClick={() => openMoveDialog(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+          >
+            <CornerUpRight className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Move</span>
+          </button>
+          <button
+            id="ctx-bm-rename"
+            type="button"
+            onClick={() => openRenameDialog(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+            <span>Rename</span>
+          </button>
+          <div className="h-px bg-slate-800 my-1" />
+          <button
+            id="ctx-bm-delete"
+            type="button"
+            onClick={() => openDeleteDialog(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors text-left"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete</span>
+          </button>
+        </>
+      )}
+    </div>
+  );
+};
