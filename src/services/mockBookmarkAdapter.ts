@@ -290,19 +290,19 @@ export class MockBookmarkAdapter implements BookmarkProvider {
   }
 
   async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
+    const isRoot = !parentId || parentId === '__root__' || parentId === 'root';
     const newFolder: BookmarkNode = {
       id: `folder-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       type: 'folder',
-      title: title.trim() || 'New Folder',
-      parentId: parentId || this.tree[0]?.id || null,
+      title: title.trim() || (isRoot ? 'New Root Folder' : 'New Folder'),
+      parentId: isRoot ? null : parentId,
       children: [],
       dateAdded: Date.now(),
       dateModified: Date.now(),
     };
 
-    const targetParentId = newFolder.parentId;
-    if (targetParentId) {
-      const parent = findNodeById(this.tree, targetParentId);
+    if (newFolder.parentId) {
+      const parent = findNodeById(this.tree, newFolder.parentId);
       if (parent) {
         if (!parent.children) parent.children = [];
         if (typeof index === 'number' && index >= 0 && index <= parent.children.length) {
@@ -384,9 +384,9 @@ export class MockBookmarkAdapter implements BookmarkProvider {
   }
 
   async remove(id: string): Promise<void> {
-    // If root node, cannot remove
-    if (id === this.tree[0]?.id) {
-      throw new Error('Cannot delete root bookmark directory');
+    // Cannot delete if it is the only root folder remaining
+    if (this.tree.length <= 1 && id === this.tree[0]?.id) {
+      throw new Error('Cannot delete the last remaining root folder');
     }
 
     const parent = findParentNode(this.tree, id);

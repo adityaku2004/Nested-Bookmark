@@ -290,12 +290,13 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const openCreateFolderDialog = useCallback(
     (parentId?: string | null, insertAfterId?: string | null) => {
       let resolvedParentId = parentId;
-      if (!resolvedParentId && insertAfterId) {
+      if (resolvedParentId === undefined && insertAfterId) {
         const itemNode = findNodeById(tree, insertAfterId);
-        resolvedParentId = itemNode?.parentId || 'root-bookmarks';
+        resolvedParentId = itemNode?.parentId ?? null;
       }
+      // If parentId is explicitly null, it means root level
       setCreateFolderParentId(
-        resolvedParentId !== undefined ? resolvedParentId : selectedFolderId || 'root-bookmarks'
+        resolvedParentId !== undefined ? resolvedParentId : selectedFolderId || null
       );
       setCreateFolderInsertAfterId(insertAfterId || null);
       setIsCreateFolderOpen(true);
@@ -363,10 +364,17 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     ) => {
       try {
         let indexToUse = targetIndex;
-        if (insertAfterId && parentId) {
-          const parentNode = findNodeById(tree, parentId);
-          if (parentNode && parentNode.children) {
-            const afterIdx = parentNode.children.findIndex(c => c.id === insertAfterId);
+        if (insertAfterId) {
+          if (parentId) {
+            const parentNode = findNodeById(tree, parentId);
+            if (parentNode && parentNode.children) {
+              const afterIdx = parentNode.children.findIndex(c => c.id === insertAfterId);
+              if (afterIdx !== -1) {
+                indexToUse = afterIdx + 1;
+              }
+            }
+          } else {
+            const afterIdx = tree.findIndex(c => c.id === insertAfterId);
             if (afterIdx !== -1) {
               indexToUse = afterIdx + 1;
             }
@@ -382,6 +390,8 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         const afterItem = insertAfterId ? findNodeById(tree, insertAfterId) : null;
         if (afterItem) {
           addToast(`Folder "${created.title}" added after "${afterItem.title}"`, 'success');
+        } else if (!parentId) {
+          addToast(`Root folder "${created.title}" created`, 'success');
         } else {
           addToast(`Folder "${created.title}" created`, 'success');
         }

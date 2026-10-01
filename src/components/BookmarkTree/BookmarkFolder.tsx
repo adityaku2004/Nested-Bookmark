@@ -21,6 +21,7 @@ interface BookmarkFolderProps {
 
 export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 }) => {
   const {
+    tree,
     expandedFolderIds,
     toggleFolder,
     selectedFolderId,
@@ -34,6 +35,8 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
     handleDrop,
   } = useBookmarks();
 
+  const isRoot = !node.parentId || depth === 0;
+  const canDelete = !isRoot || tree.length > 1;
   const isExpanded = expandedFolderIds.has(node.id);
   const isSelected = selectedFolderId === node.id;
   const [dropPosition, setDropPosition] = useState<DropPosition | null>(null);
@@ -45,8 +48,8 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
 
   // Drag & Drop
   const handleDragStart = (e: React.DragEvent) => {
-    // Don't drag root folder
-    if (node.id === 'root-bookmarks') return;
+    // Only lock single root if it's the only one
+    if (isRoot && tree.length <= 1) return;
     e.stopPropagation();
     e.dataTransfer.setData('text/plain', node.id);
     e.dataTransfer.effectAllowed = 'move';
@@ -66,12 +69,6 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
     const rect = e.currentTarget.getBoundingClientRect();
     const offsetY = e.clientY - rect.top;
     const height = rect.height;
-
-    // Root folder only accepts drop inside
-    if (node.id === 'root-bookmarks') {
-      setDropPosition('inside');
-      return;
-    }
 
     if (offsetY < height * 0.25) {
       setDropPosition('before');
@@ -109,7 +106,7 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
       {/* Folder Row Header */}
       <div
         id={`folder-row-${node.id}`}
-        draggable={node.id !== 'root-bookmarks'}
+        draggable={!isRoot || tree.length > 1}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -120,6 +117,8 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
         className={`group relative flex items-center justify-between pr-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
           isSelected
             ? 'bg-blue-600/20 border-blue-500/40 text-white'
+            : isRoot
+            ? 'border-slate-800/60 bg-slate-900/30 text-slate-200 hover:bg-slate-800/80 hover:text-white'
             : 'border-transparent text-slate-200 hover:bg-slate-800/70 hover:text-white'
         } ${
           dropPosition === 'inside'
@@ -133,7 +132,7 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
       >
         <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
           {/* Drag handle */}
-          {node.id !== 'root-bookmarks' && (
+          {(!isRoot || tree.length > 1) && (
             <span
               className="cursor-grab active:cursor-grabbing text-slate-600 hover:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
               title="Drag folder"
@@ -167,6 +166,12 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
 
           {/* Folder Name */}
           <span className="font-semibold text-slate-100 truncate">{node.title}</span>
+
+          {isRoot && (
+            <span className="text-[9px] uppercase px-1.5 py-0.2 rounded font-bold tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 shrink-0">
+              Root
+            </span>
+          )}
 
           {/* Child counts */}
           <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800/90 text-slate-400 font-normal shrink-0">
@@ -204,8 +209,8 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
             <FolderPlus className="w-3.5 h-3.5" />
           </button>
 
-          {/* Quick delete folder (non-root) */}
-          {node.id !== 'root-bookmarks' && (
+          {/* Quick delete folder */}
+          {canDelete && (
             <button
               id={`quick-delete-folder-${node.id}`}
               type="button"

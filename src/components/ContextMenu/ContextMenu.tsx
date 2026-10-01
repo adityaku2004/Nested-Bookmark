@@ -10,6 +10,7 @@ import {
   Copy,
   Globe,
   Star,
+  Layers,
 } from 'lucide-react';
 
 export const ContextMenu: React.FC = () => {
@@ -76,13 +77,13 @@ export const ContextMenu: React.FC = () => {
       {isBackground && (
         <>
           <button
-            id="ctx-bg-new-folder"
+            id="ctx-bg-new-root-folder"
             type="button"
             onClick={() => openCreateFolderDialog(null)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-cyan-300 transition-colors text-left"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
-            <span>New Folder</span>
+            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+            <span>New Root Folder</span>
           </button>
           <button
             id="ctx-bg-add-bookmark"
@@ -103,13 +104,22 @@ export const ContextMenu: React.FC = () => {
             📁 {node.title}
           </div>
           <button
-            id="ctx-folder-new-folder"
+            id="ctx-folder-new-subfolder"
             type="button"
             onClick={() => openCreateFolderDialog(node.id)}
             className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
+            <FolderPlus className="w-3.5 h-3.5 text-blue-400" />
             <span>New Subfolder</span>
+          </button>
+          <button
+            id="ctx-folder-new-root-folder"
+            type="button"
+            onClick={() => openCreateFolderDialog(null)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-cyan-300 transition-colors text-left"
+          >
+            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+            <span>New Root Folder</span>
           </button>
           <button
             id="ctx-folder-add-bookmark"

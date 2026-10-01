@@ -1,7 +1,7 @@
 import React from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { SidebarFilter } from '../../types/bookmark';
-import { flattenBookmarks, getAllFolders } from '../../utils/treeUtils';
+import { flattenBookmarks } from '../../utils/treeUtils';
 import {
   Bookmark,
   Star,
@@ -12,6 +12,8 @@ import {
   FolderOpen,
   ChevronRight,
   ChevronDown,
+  Layers,
+  Trash2,
 } from 'lucide-react';
 
 export const BookmarkSidebar: React.FC = () => {
@@ -24,6 +26,7 @@ export const BookmarkSidebar: React.FC = () => {
     expandedFolderIds,
     toggleFolder,
     openCreateFolderDialog,
+    openDeleteDialog,
     openContextMenu,
   } = useBookmarks();
 
@@ -61,10 +64,11 @@ export const BookmarkSidebar: React.FC = () => {
   const renderFolderNav = (folder: any, depth = 0) => {
     if (folder.type !== 'folder') return null;
 
+    const isRoot = depth === 0;
     const isExpanded = expandedFolderIds.has(folder.id);
     const isSelected = selectedFolderId === folder.id && activeFilter === 'all';
     const subfolders = folder.children?.filter((c: any) => c.type === 'folder') || [];
-    const indentPadding = depth * 14 + 8;
+    const indentPadding = isRoot ? 8 : depth * 14 + 8;
 
     return (
       <div key={folder.id} className="w-full">
@@ -76,13 +80,17 @@ export const BookmarkSidebar: React.FC = () => {
           }}
           onContextMenu={e => openContextMenu(e, folder)}
           style={{ paddingLeft: `${indentPadding}px` }}
-          className={`flex items-center justify-between pr-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer group select-none ${
-            isSelected
-              ? 'bg-blue-600/20 text-white border border-blue-500/30'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent'
+          className={`flex items-center justify-between pr-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer group select-none ${
+            isRoot
+              ? isSelected
+                ? 'bg-cyan-950/50 text-cyan-100 border border-cyan-500/50 shadow-sm shadow-cyan-950/40 mb-1'
+                : 'text-slate-300 hover:text-white bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/80 mb-1 font-semibold'
+              : isSelected
+              ? 'bg-blue-600/20 text-white border border-blue-500/30 my-0.5'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent my-0.5'
           }`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {subfolders.length > 0 ? (
               <span
                 onClick={e => {
@@ -101,24 +109,67 @@ export const BookmarkSidebar: React.FC = () => {
               <span className="w-4" />
             )}
 
-            {isExpanded ? (
+            {isRoot ? (
+              isExpanded ? (
+                <FolderOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              ) : (
+                <Folder className="w-3.5 h-3.5 text-cyan-500/80 group-hover:text-cyan-400 shrink-0" />
+              )
+            ) : isExpanded ? (
               <FolderOpen className="w-3.5 h-3.5 text-blue-400 shrink-0" />
             ) : (
               <Folder className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-400 shrink-0" />
             )}
+
             <span className="truncate">{folder.title}</span>
+
+            {isRoot && (
+              <span className="text-[9px] uppercase px-1 py-0.2 rounded font-bold tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 shrink-0">
+                Root
+              </span>
+            )}
           </div>
 
-          {folder.children && (
-            <span className="text-[10px] text-slate-600 group-hover:text-slate-400 font-normal">
-              {folder.children.length}
-            </span>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {/* Quick hover actions for folders */}
+            <div className="hidden group-hover:flex items-center gap-0.5 mr-1">
+              <button
+                type="button"
+                onClick={e => {
+                  e.stopPropagation();
+                  openCreateFolderDialog(folder.id);
+                }}
+                className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors"
+                title={`Add subfolder to ${folder.title}`}
+              >
+                <FolderPlus className="w-3 h-3" />
+              </button>
+              {isRoot && tree.length > 1 && (
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.stopPropagation();
+                    openDeleteDialog(folder);
+                  }}
+                  className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                  title={`Delete root folder "${folder.title}"`}
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            {folder.children && (
+              <span className="text-[10px] text-slate-500 group-hover:text-slate-400 font-normal">
+                {folder.children.length}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Nested Folders in Sidebar */}
         {isExpanded && subfolders.length > 0 && (
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 ml-1 border-l border-slate-800/60 pl-1 mb-1">
             {subfolders.map((sf: any) => renderFolderNav(sf, depth + 1))}
           </div>
         )}
@@ -170,18 +221,19 @@ export const BookmarkSidebar: React.FC = () => {
 
       {/* Folders Section */}
       <div className="flex-1 overflow-y-auto p-3 custom-scrollbar space-y-1">
-        <div className="flex items-center justify-between px-2 mb-1.5">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+        <div className="flex items-center justify-between px-2 mb-2 pb-1 border-b border-slate-800/60">
+          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
             Folder Directory
           </span>
           <button
-            id="sidebar-new-folder-btn"
+            id="sidebar-new-root-folder-btn"
             type="button"
             onClick={() => openCreateFolderDialog(null)}
-            className="p-1 rounded text-slate-400 hover:text-cyan-400 hover:bg-slate-800 transition-colors"
-            title="Create folder"
+            className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 transition-all font-semibold"
+            title="Add new root folder"
           >
             <FolderPlus className="w-3.5 h-3.5" />
+            <span>+ Root</span>
           </button>
         </div>
 
@@ -200,14 +252,27 @@ export const BookmarkSidebar: React.FC = () => {
           </kbd>
           <span>Popup mode</span>
         </span>
-        <button
-          type="button"
-          onClick={() => openCreateFolderDialog(selectedFolderId)}
-          className="text-blue-400 hover:text-blue-300 font-medium text-[11px] flex items-center gap-1"
-        >
-          <FolderPlus className="w-3 h-3" />
-          <span>+ New Folder</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            id="sidebar-footer-new-root-btn"
+            type="button"
+            onClick={() => openCreateFolderDialog(null)}
+            className="text-cyan-400 hover:text-cyan-300 font-medium text-[11px] flex items-center gap-1 hover:underline"
+            title="Create root folder"
+          >
+            <Layers className="w-3 h-3" />
+            <span>+ Root</span>
+          </button>
+          <span className="text-slate-700">•</span>
+          <button
+            type="button"
+            onClick={() => openCreateFolderDialog(selectedFolderId)}
+            className="text-blue-400 hover:text-blue-300 font-medium text-[11px] flex items-center gap-1 hover:underline"
+          >
+            <FolderPlus className="w-3 h-3" />
+            <span>+ Folder</span>
+          </button>
+        </div>
       </div>
     </aside>
   );
