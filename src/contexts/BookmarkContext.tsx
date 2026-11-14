@@ -47,7 +47,7 @@ interface BookmarkContextType {
   resetToMockDefaults: () => void;
 
   // CRUD Operations
-  createBookmark: (parentId: string | null, title: string, url: string, favicon?: string) => Promise<BookmarkNode | null>;
+  createBookmark: (parentId: string | null, title: string, url: string, favicon?: string, note?: string) => Promise<BookmarkNode | null>;
   createFolder: (
     parentId: string | null,
     title: string,
@@ -96,8 +96,19 @@ interface BookmarkContextType {
   openRenameDialog: (node: BookmarkNode) => void;
   closeRenameDialog: () => void;
 
+  // Note Dialog
+  nodeToEditNote: BookmarkNode | null;
+  openNoteDialog: (node: BookmarkNode) => void;
+  closeNoteDialog: () => void;
+  updateBookmarkNote: (id: string, note: string) => Promise<void>;
+
   isDetailsOpen: boolean;
   setIsDetailsOpen: (open: boolean) => void;
+
+  // Theme
+  theme: 'dark' | 'light';
+  setTheme: (theme: 'dark' | 'light') => void;
+  toggleTheme: () => void;
 
   // Toasts
   toasts: ToastInfo[];
@@ -123,6 +134,49 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [viewMode, setViewMode] = useState<ExtensionViewMode>('manager');
   const [browserTarget, setBrowserTargetState] = useState<BrowserTarget>(bookmarkService.getActiveTarget());
 
+  // Theme (Dark / Light)
+  const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('bookmark_manager_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+        return 'light';
+      }
+    }
+    return 'dark';
+  });
+
+  const setTheme = useCallback((newTheme: 'dark' | 'light') => {
+    setThemeState(newTheme);
+    try {
+      localStorage.setItem('bookmark_manager_theme', newTheme);
+    } catch {}
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState(prev => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('bookmark_manager_theme', next);
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (theme === 'light') {
+      root.classList.remove('dark');
+      root.classList.add('light');
+      root.setAttribute('data-theme', 'light');
+    } else {
+      root.classList.remove('light');
+      root.classList.add('dark');
+      root.setAttribute('data-theme', 'dark');
+    }
+  }, [theme]);
+
   // Drag & Drop
   const [dragItem, setDragItem] = useState<DragItem | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -147,6 +201,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [nodeToMove, setNodeToMove] = useState<BookmarkNode | null>(null);
   const [nodeToDelete, setNodeToDelete] = useState<BookmarkNode | null>(null);
   const [nodeToRename, setNodeToRename] = useState<BookmarkNode | null>(null);
+  const [nodeToEditNote, setNodeToEditNote] = useState<BookmarkNode | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState<boolean>(false);
 
   // Toasts
@@ -338,11 +393,20 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     setNodeToRename(null);
   }, []);
 
+  const openNoteDialog = useCallback((node: BookmarkNode) => {
+    setNodeToEditNote(node);
+    closeContextMenu();
+  }, [closeContextMenu]);
+
+  const closeNoteDialog = useCallback(() => {
+    setNodeToEditNote(null);
+  }, []);
+
   // CRUD Implementations
   const createBookmark = useCallback(
-    async (parentId: string | null, title: string, url: string, favicon?: string) => {
+    async (parentId: string | null, title: string, url: string, favicon?: string, note?: string) => {
       try {
-        const created = await bookmarkService.createBookmark(parentId, title, url, favicon);
+        const created = await bookmarkService.createBookmark(parentId, title, url, favicon, undefined, note);
         await refreshTree();
         if (parentId) expandFolder(parentId);
         addToast(`Bookmark "${created.title}" added`, 'success');
@@ -412,6 +476,20 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         addToast(`Renamed to "${newTitle.trim()}"`, 'success');
       } catch (err: any) {
         addToast(err.message || 'Failed to rename', 'error');
+      }
+    },
+    [refreshTree, addToast]
+  );
+
+  const updateBookmarkNote = useCallback(
+    async (id: string, note: string) => {
+      try {
+        const trimmed = note.trim();
+        await bookmarkService.updateBookmark(id, { note: trimmed });
+        await refreshTree();
+        addToast(trimmed ? 'Note saved for bookmark' : 'Note cleared', 'success');
+      } catch (err: any) {
+        addToast(err.message || 'Failed to save note', 'error');
       }
     },
     [refreshTree, addToast]
@@ -644,8 +722,15 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       nodeToRename,
       openRenameDialog,
       closeRenameDialog,
+      nodeToEditNote,
+      openNoteDialog,
+      closeNoteDialog,
+      updateBookmarkNote,
       isDetailsOpen,
       setIsDetailsOpen,
+      theme,
+      setTheme,
+      toggleTheme,
       toasts,
       addToast,
       removeToast,
@@ -701,7 +786,14 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       nodeToRename,
       openRenameDialog,
       closeRenameDialog,
+      nodeToEditNote,
+      openNoteDialog,
+      closeNoteDialog,
+      updateBookmarkNote,
       isDetailsOpen,
+      theme,
+      setTheme,
+      toggleTheme,
       toasts,
       addToast,
       removeToast,

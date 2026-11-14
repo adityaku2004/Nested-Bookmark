@@ -2,7 +2,7 @@ import React from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { EmptyState } from '../EmptyState/EmptyState';
 import { getFaviconUrl, formatUrlPreview } from '../../utils/treeUtils';
-import { Globe, Folder, ExternalLink, MoreVertical, Copy, Star } from 'lucide-react';
+import { Globe, Folder, ExternalLink, MoreVertical, Copy, Star, FileText } from 'lucide-react';
 
 interface SearchResultsProps {
   onClose?: () => void;
@@ -14,6 +14,7 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
     searchResults,
     openBookmark,
     openContextMenu,
+    openNoteDialog,
     setSelectedNodeId,
     toggleFavorite,
     addToast,
@@ -104,6 +105,12 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                     <Folder className="w-2.5 h-2.5 text-slate-500 shrink-0" />
                     <span>{highlightMatch(path, searchQuery)}</span>
                   </div>
+                  {node.note && (
+                    <div className="text-[10px] text-amber-300/90 truncate flex items-center gap-1 mt-0.5">
+                      <FileText className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                      <span>Note: {highlightMatch(node.note, searchQuery)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -111,6 +118,20 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
               <div className="flex items-center gap-1 shrink-0">
                 {!isFolder && (
                   <>
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        openNoteDialog(node);
+                      }}
+                      className={`p-1 rounded hover:bg-slate-700 transition-colors ${
+                        node.note ? 'text-amber-400' : 'text-slate-500 hover:text-amber-400'
+                      }`}
+                      title={node.note ? 'Edit note' : 'Add note'}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                    </button>
+
                     <button
                       type="button"
                       onClick={e => {

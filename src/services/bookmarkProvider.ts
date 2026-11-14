@@ -10,7 +10,8 @@ export interface BookmarkProvider {
     title: string,
     url: string,
     favicon?: string,
-    index?: number
+    index?: number,
+    note?: string
   ): Promise<BookmarkNode>;
   update(id: string, changes: Partial<BookmarkNode>): Promise<BookmarkNode>;
   remove(id: string): Promise<void>;

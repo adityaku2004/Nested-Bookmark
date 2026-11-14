@@ -13,6 +13,9 @@ import {
   Edit3,
   CornerUpRight,
   Trash2,
+  FileText,
+  Save,
+  Plus,
 } from 'lucide-react';
 
 export const BookmarkDetailsPanel: React.FC = () => {
@@ -25,8 +28,21 @@ export const BookmarkDetailsPanel: React.FC = () => {
     openMoveDialog,
     openRenameDialog,
     openDeleteDialog,
+    openNoteDialog,
+    updateBookmarkNote,
+    theme,
     addToast,
   } = useBookmarks();
+
+  const [isEditingNote, setIsEditingNote] = React.useState(false);
+  const [inlineNote, setInlineNote] = React.useState('');
+
+  React.useEffect(() => {
+    if (selectedNode) {
+      setInlineNote(selectedNode.note || '');
+      setIsEditingNote(false);
+    }
+  }, [selectedNode?.id, selectedNode?.note]);
 
   if (!selectedNode) return null;
 
@@ -151,10 +167,108 @@ export const BookmarkDetailsPanel: React.FC = () => {
             <CornerUpRight className="w-3.5 h-3.5 text-indigo-400" />
             <span>Move</span>
           </button>
+
+          {!isFolder && (
+            <button
+              id="details-note-btn"
+              type="button"
+              onClick={() => openNoteDialog(selectedNode)}
+              className="col-span-2 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-medium transition-colors"
+            >
+              <FileText className="w-3.5 h-3.5 text-amber-400" />
+              <span>{selectedNode.note ? 'Edit Bookmark Note' : 'Add Note to Bookmark'}</span>
+            </button>
+          )}
         </div>
 
         {/* Metadata Details List */}
         <div className="space-y-3 pt-2">
+          {/* Notes Card for Bookmark Links */}
+          {!isFolder && (
+            <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-900/60 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <FileText className="w-3 h-3" />
+                  <span>Personal Note</span>
+                </span>
+                {!isEditingNote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInlineNote(selectedNode.note || '');
+                      setIsEditingNote(true);
+                    }}
+                    className="text-[11px] font-medium text-blue-400 hover:text-blue-300 transition-colors"
+                  >
+                    {selectedNode.note ? 'Edit' : '+ Add Note'}
+                  </button>
+                )}
+              </div>
+
+              {isEditingNote ? (
+                <div className="space-y-2">
+                  <textarea
+                    rows={4}
+                    value={inlineNote}
+                    onChange={e => setInlineNote(e.target.value)}
+                    placeholder="Write a personal note for this link..."
+                    className="w-full p-2 text-xs rounded-lg border border-slate-700 bg-slate-950 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors resize-y"
+                    autoFocus
+                  />
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingNote(false)}
+                      className="px-2.5 py-1 text-[11px] rounded font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await updateBookmarkNote(selectedNode.id, inlineNote);
+                        setIsEditingNote(false);
+                      }}
+                      className="px-3 py-1 text-[11px] rounded font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors flex items-center gap-1"
+                    >
+                      <Save className="w-3 h-3" />
+                      <span>Save</span>
+                    </button>
+                  </div>
+                </div>
+              ) : selectedNode.note ? (
+                <div
+                  onClick={() => {
+                    setInlineNote(selectedNode.note || '');
+                    setIsEditingNote(true);
+                  }}
+                  className="p-2.5 rounded-lg border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 cursor-pointer transition-colors group"
+                  title="Click to edit note"
+                >
+                  <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed group-hover:text-white">
+                    {selectedNode.note}
+                  </p>
+                  {selectedNode.noteModified && (
+                    <p className="text-[10px] text-slate-500 mt-2 font-mono">
+                      Updated {new Date(selectedNode.noteModified).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInlineNote('');
+                    setIsEditingNote(true);
+                  }}
+                  className="w-full text-left p-2.5 rounded-lg border border-dashed border-slate-800 hover:border-slate-700 bg-slate-950/40 hover:bg-slate-900/40 text-slate-400 hover:text-slate-200 transition-all text-xs flex items-center gap-2"
+                >
+                  <Plus className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Click to add a note to this link...</span>
+                </button>
+              )}
+            </div>
+          )}
           {!isFolder && selectedNode.url && (
             <div>
               <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mb-1">

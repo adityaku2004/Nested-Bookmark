@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { BookmarkNode } from '../../types/bookmark';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { FolderSelector } from '../FolderSelector/FolderSelector';
@@ -13,6 +13,9 @@ import {
   ChevronRight,
   Sparkles,
   ArrowLeft,
+  Sun,
+  Moon,
+  FileText,
 } from 'lucide-react';
 
 interface CurrentPageBookmarkPopupProps {
@@ -58,9 +61,12 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     tree,
     createBookmark,
     createFolder,
+    updateBookmarkNote,
     setSelectedFolderId,
     setViewMode,
     addToast,
+    theme,
+    toggleTheme,
   } = useBookmarks();
 
   // Active page state (defaults to prop or first preset)
@@ -69,7 +75,49 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
 
   const [title, setTitle] = useState(propTitle || activePreset.title);
   const [url, setUrl] = useState(propUrl || activePreset.url);
+  const [note, setNote] = useState('');
   const [targetFolderId, setTargetFolderId] = useState<string>('folder-react');
+
+  // Query actual browser tab if running as loaded extension
+  useEffect(() => {
+    const fetchActiveTab = async () => {
+      try {
+        const chromeApi = (window as any).chrome?.tabs;
+        const browserApi = (window as any).browser?.tabs;
+        if (chromeApi?.query) {
+          chromeApi.query({ active: true, currentWindow: true }, (tabs: any[]) => {
+            if (tabs && tabs[0]) {
+              const active = tabs[0];
+              if (active.title) setTitle(active.title);
+              if (active.url) setUrl(active.url);
+            }
+          });
+        } else if (browserApi?.query) {
+          const tabs = await browserApi.query({ active: true, currentWindow: true });
+          if (tabs && tabs[0]) {
+            const active = tabs[0];
+            if (active.title) setTitle(active.title);
+            if (active.url) setUrl(active.url);
+          }
+        }
+      } catch (e) {
+        console.warn('Active tab query not available:', e);
+      }
+    };
+    fetchActiveTab();
+  }, []);
+
+  const handleReturnToManager = () => {
+    if (typeof window !== 'undefined') {
+      const runtimeApi = (window as any).chrome?.runtime || (window as any).browser?.runtime;
+      const tabsApi = (window as any).chrome?.tabs || (window as any).browser?.tabs;
+      if (runtimeApi?.getURL && tabsApi?.create) {
+        tabsApi.create({ url: runtimeApi.getURL('index.html') });
+        return;
+      }
+    }
+    setViewMode('manager');
+  };
 
   // Inline Quick Folder Creation
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
@@ -98,11 +146,18 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     return found;
   }, [tree, url]);
 
+  useEffect(() => {
+    if (existingBookmark?.note) {
+      setNote(existingBookmark.note);
+    }
+  }, [existingBookmark]);
+
   const handleSelectPreset = (idx: number) => {
     setSelectedPresetIdx(idx);
     const p = PRESET_PAGES[idx];
     setTitle(p.title);
     setUrl(p.url);
+    setNote('');
     setIsSaved(false);
   };
 
@@ -126,7 +181,19 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     if (!url.trim()) return;
 
     setSubmitting(true);
-    const created = await createBookmark(targetFolderId, title.trim() || url, url.trim());
+    let created: BookmarkNode | null = null;
+    if (existingBookmark) {
+      await updateBookmarkNote(existingBookmark.id, note.trim());
+      created = existingBookmark;
+    } else {
+      created = await createBookmark(
+        targetFolderId,
+        title.trim() || url,
+        url.trim(),
+        undefined,
+        note.trim() || undefined
+      );
+    }
     setSubmitting(false);
 
     if (created) {
@@ -149,29 +216,56 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
   return (
     <div
       id="current-page-popup-card"
-      className="w-full max-w-[380px] mx-auto rounded-2xl border border-slate-700/80 bg-slate-900/95 backdrop-blur-md shadow-2xl shadow-blue-950/40 text-slate-100 p-4 select-none animate-in fade-in zoom-in-95 duration-150"
+      className={`w-full max-w-[380px] mx-auto rounded-2xl border ${
+        theme === 'light'
+          ? 'border-slate-200 bg-white/95 shadow-xl shadow-slate-300/40 text-slate-800'
+          : 'border-slate-700/80 bg-slate-900/95 shadow-2xl shadow-blue-950/40 text-slate-100'
+      } backdrop-blur-md p-4 select-none animate-in fade-in zoom-in-95 duration-150 transition-colors`}
     >
       {/* Extension Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-800/80 mb-3">
+      <div className={`flex items-center justify-between pb-3 border-b ${
+        theme === 'light' ? 'border-slate-200' : 'border-slate-800/80'
+      } mb-3`}>
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
+          <div className={`w-7 h-7 rounded-lg ${
+            theme === 'light' ? 'bg-blue-50 border border-blue-200 text-blue-600' : 'bg-blue-600/20 border border-blue-500/40 text-blue-400'
+          } flex items-center justify-center`}>
             <Bookmark className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-xs font-bold text-white tracking-tight">Add Bookmark</h2>
-            <p className="text-[10px] text-slate-400">Extension Popup Preview</p>
+            <h2 className={`text-xs font-bold ${theme === 'light' ? 'text-slate-900' : 'text-white'} tracking-tight`}>Add Bookmark</h2>
+            <p className={`text-[10px] ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Extension Quick Save</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          {/* Quick Theme Toggle */}
           <button
             type="button"
-            onClick={() => setViewMode('manager')}
-            className="text-[11px] font-medium text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 transition-colors flex items-center gap-1"
-            title="Return to full manager"
+            onClick={toggleTheme}
+            className={`p-1 rounded transition-colors flex items-center justify-center ${
+              theme === 'light'
+                ? 'bg-amber-50 text-amber-600 hover:bg-amber-100 border border-amber-200'
+                : 'bg-slate-800 text-amber-400 hover:bg-slate-700 border border-slate-700'
+            }`}
+            title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            aria-label="Toggle theme"
+          >
+            {theme === 'light' ? <Moon className="w-3.5 h-3.5 text-slate-700" /> : <Sun className="w-3.5 h-3.5 text-amber-400" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReturnToManager}
+            className={`text-[11px] font-medium px-2 py-1 rounded transition-colors flex items-center gap-1 ${
+              theme === 'light'
+                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+            }`}
+            title="Open full bookmark manager dashboard"
           >
             <ArrowLeft className="w-3 h-3" />
-            <span>Manager</span>
+            <span>Dashboard</span>
           </button>
         </div>
       </div>
@@ -282,6 +376,29 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
             </div>
           )}
 
+          {/* Note Input */}
+          <div>
+            <label className="text-[11px] font-semibold text-slate-300 mb-1 flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <FileText className="w-3 h-3 text-amber-400" />
+                <span>Note (optional)</span>
+              </span>
+              <span className="text-[10px] text-slate-500 font-normal">Add personal context</span>
+            </label>
+            <textarea
+              id="popup-note-input"
+              rows={2}
+              value={note}
+              onChange={e => setNote(e.target.value)}
+              placeholder="e.g. Recommended docs for project research, check chapter 4..."
+              className={`w-full px-2.5 py-1.5 text-xs rounded-lg border transition-colors resize-none ${
+                theme === 'light'
+                  ? 'border-slate-300 bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-500'
+                  : 'border-slate-700 bg-slate-950/80 text-white placeholder-slate-500 focus:border-blue-500'
+              }`}
+            />
+          </div>
+
           {/* Destination Folder Selector */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -354,7 +471,7 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
               className="w-full sm:w-auto px-4 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition-colors shadow-sm shadow-blue-900/30 flex items-center justify-center gap-1.5"
             >
               <Bookmark className="w-3.5 h-3.5" />
-              <span>{submitting ? 'Saving...' : 'Add Bookmark'}</span>
+              <span>{submitting ? 'Saving...' : existingBookmark ? 'Update Bookmark / Note' : 'Add Bookmark'}</span>
             </button>
           </div>
         </form>

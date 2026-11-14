@@ -12,6 +12,8 @@ export interface BookmarkNode {
   dateModified?: number;
   favorite?: boolean;
   visitCount?: number;
+  note?: string;
+  noteModified?: number;
 }
 
 export type SidebarFilter = 'all' | 'favorites' | 'recent' | 'visited';

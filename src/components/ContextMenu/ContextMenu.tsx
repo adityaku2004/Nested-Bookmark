@@ -11,6 +11,7 @@ import {
   Globe,
   Star,
   Layers,
+  FileText,
 } from 'lucide-react';
 
 export const ContextMenu: React.FC = () => {
@@ -22,6 +23,7 @@ export const ContextMenu: React.FC = () => {
     openMoveDialog,
     openDeleteDialog,
     openRenameDialog,
+    openNoteDialog,
     openBookmark,
     toggleFavorite,
     addToast,
@@ -221,6 +223,15 @@ export const ContextMenu: React.FC = () => {
           >
             <Star className={`w-3.5 h-3.5 ${node.favorite ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}`} />
             <span>{node.favorite ? 'Unfavorite' : 'Favorite'}</span>
+          </button>
+          <button
+            id="ctx-bm-note"
+            type="button"
+            onClick={() => openNoteDialog(node)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-500/20 hover:text-amber-300 text-amber-400 transition-colors text-left"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>{node.note ? 'Edit Note' : 'Add Note'}</span>
           </button>
           <div className="h-px bg-slate-800 my-1" />
           <button

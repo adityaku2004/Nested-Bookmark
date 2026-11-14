@@ -11,6 +11,8 @@ import {
   Sparkles,
   Layers,
   Chrome,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { BrowserTarget } from '../../types/bookmark';
 
@@ -25,6 +27,9 @@ export const BookmarkHeader: React.FC = () => {
     resetToMockDefaults,
     expandAll,
     collapseAll,
+    theme,
+    setTheme,
+    toggleTheme,
   } = useBookmarks();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -111,6 +116,26 @@ export const BookmarkHeader: React.FC = () => {
         >
           <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
           <span className="hidden md:inline">Folder</span>
+        </button>
+
+        {/* Theme Toggle Button */}
+        <button
+          id="header-theme-toggle-btn"
+          type="button"
+          onClick={toggleTheme}
+          className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center ${
+            theme === 'light'
+              ? 'bg-amber-50 border-amber-200 text-amber-600 hover:bg-amber-100'
+              : 'bg-slate-900 border-slate-800 text-amber-400 hover:text-amber-300 hover:bg-slate-800'
+          }`}
+          title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+          aria-label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+        >
+          {theme === 'light' ? (
+            <Moon className="w-4 h-4 text-slate-700" />
+          ) : (
+            <Sun className="w-4 h-4 text-amber-400" />
+          )}
         </button>
 
         {/* Settings Dropdown */}
@@ -220,6 +245,45 @@ export const BookmarkHeader: React.FC = () => {
                     className="flex-1 py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition-colors text-center"
                   >
                     Collapse All
+                  </button>
+                </div>
+              </div>
+
+              {/* Appearance / Theme Selector */}
+              <div className="space-y-1 pb-2 border-b border-slate-800 mb-2.5">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
+                  Appearance
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTheme('light');
+                      setSettingsOpen(false);
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-1 px-2 rounded text-[11px] font-medium border transition-colors ${
+                      theme === 'light'
+                        ? 'bg-blue-600/25 border-blue-500 text-blue-300'
+                        : 'bg-slate-800/80 border-slate-700/80 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    <Sun className="w-3 h-3 text-amber-400" />
+                    <span>Light Mode</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTheme('dark');
+                      setSettingsOpen(false);
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-1 px-2 rounded text-[11px] font-medium border transition-colors ${
+                      theme === 'dark'
+                        ? 'bg-blue-600/25 border-blue-500 text-blue-300'
+                        : 'bg-slate-800/80 border-slate-700/80 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    <Moon className="w-3 h-3 text-slate-300" />
+                    <span>Dark Mode</span>
                   </button>
                 </div>
               </div>

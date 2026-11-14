@@ -61,9 +61,10 @@ class BookmarkService {
     title: string,
     url: string,
     favicon?: string,
-    index?: number
+    index?: number,
+    note?: string
   ): Promise<BookmarkNode> {
-    return this.getProvider().createBookmark(parentId, title, url, favicon, index);
+    return this.getProvider().createBookmark(parentId, title, url, favicon, index, note);
   }
 
   async updateBookmark(id: string, changes: Partial<BookmarkNode>): Promise<BookmarkNode> {

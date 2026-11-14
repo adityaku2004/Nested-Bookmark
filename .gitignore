@@ -1,8 +1,36 @@
+# Dependencies
 node_modules/
-build/
+.pnp
+.pnp.js
+
+# Build and distribution outputs
 dist/
-coverage/
-.DS_Store
+dist-ssr/
+build/
+out/
+.vite/
+*.tsbuildinfo
+
+# Extension package artifacts
+*.zip
+*.crx
+*.xpi
+web-ext-artifacts/
+
+# Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
 .env*
 !.env.example
+
+# Temporary and cache
+.cache/
+.temp/
+coverage/
+.DS_Store
+Thumbs.db

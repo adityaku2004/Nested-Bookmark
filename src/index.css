@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   body {
     background-color: #090d16;
@@ -8,6 +10,14 @@
     margin: 0;
     padding: 0;
     overflow-x: hidden;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  html.light body,
+  body.light,
+  html[data-theme='light'] body {
+    background-color: #f8fafc;
+    color: #0f172a;
   }
 }
 
@@ -30,3 +40,292 @@
   background: rgba(148, 163, 184, 0.4);
 }
 
+html.light .custom-scrollbar::-webkit-scrollbar-thumb,
+.light .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+html.light .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.light .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+}
+
+/* =========================================================================
+   LIGHT THEME ADAPTATIONS
+   Comprehensive overrides for high-contrast, beautiful light mode
+   ========================================================================= */
+
+html.light,
+.light {
+  color-scheme: light;
+}
+
+/* 1. Header */
+html.light #app-header,
+.light #app-header {
+  background-color: rgba(255, 255, 255, 0.95);
+  border-color: #e2e8f0;
+  color: #0f172a;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+}
+
+html.light #app-header h1,
+.light #app-header h1 {
+  color: #0f172a;
+}
+
+html.light #app-header p,
+.light #app-header p {
+  color: #64748b;
+}
+
+/* 2. Sidebar */
+html.light #bookmark-sidebar,
+.light #bookmark-sidebar {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: #e2e8f0;
+  color: #1e293b;
+}
+
+html.light #bookmark-sidebar .text-slate-400,
+.light #bookmark-sidebar .text-slate-400,
+html.light #bookmark-sidebar .text-slate-500,
+.light #bookmark-sidebar .text-slate-500 {
+  color: #64748b;
+}
+
+html.light #bookmark-sidebar .text-slate-200,
+.light #bookmark-sidebar .text-slate-200,
+html.light #bookmark-sidebar .text-slate-300,
+.light #bookmark-sidebar .text-slate-300 {
+  color: #1e293b;
+}
+
+html.light #bookmark-sidebar .border-slate-800,
+.light #bookmark-sidebar .border-slate-800,
+html.light #bookmark-sidebar .border-slate-800\/80,
+.light #bookmark-sidebar .border-slate-800\/80,
+html.light #bookmark-sidebar .border-slate-700,
+.light #bookmark-sidebar .border-slate-700 {
+  border-color: #e2e8f0;
+}
+
+html.light #bookmark-sidebar .bg-slate-900,
+.light #bookmark-sidebar .bg-slate-900,
+html.light #bookmark-sidebar .bg-slate-950\/60,
+.light #bookmark-sidebar .bg-slate-950\/60 {
+  background-color: #f8fafc;
+}
+
+html.light #bookmark-sidebar .hover\:bg-slate-800:hover,
+.light #bookmark-sidebar .hover\:bg-slate-800:hover,
+html.light #bookmark-sidebar .hover\:bg-slate-800\/60:hover,
+.light #bookmark-sidebar .hover\:bg-slate-800\/60:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+/* 3. Main Area & Tree */
+html.light #bookmark-main-content,
+.light #bookmark-main-content {
+  background-color: #f8fafc;
+}
+
+html.light #bookmark-tree-container,
+.light #bookmark-tree-container {
+  color: #0f172a;
+}
+
+/* Folder cards and containers */
+html.light .bookmark-folder-card,
+.light .bookmark-folder-card,
+html.light .rounded-xl.border-slate-800,
+.light .rounded-xl.border-slate-800,
+html.light .rounded-xl.border-slate-800\/80,
+.light .rounded-xl.border-slate-800\/80 {
+  border-color: #e2e8f0;
+}
+
+html.light .bg-slate-900\/60,
+.light .bg-slate-900\/60,
+html.light .bg-slate-900\/40,
+.light .bg-slate-900\/40,
+html.light .bg-slate-900\/80,
+.light .bg-slate-900\/80,
+html.light .bg-slate-900,
+.light .bg-slate-900 {
+  background-color: #ffffff;
+}
+
+html.light .bg-slate-950\/80,
+.light .bg-slate-950\/80,
+html.light .bg-slate-950\/60,
+.light .bg-slate-950\/60,
+html.light .bg-slate-950\/40,
+.light .bg-slate-950\/40,
+html.light .bg-slate-950,
+.light .bg-slate-950 {
+  background-color: #f8fafc;
+}
+
+/* Row hover states and text */
+html.light .hover\:bg-slate-800\/60:hover,
+.light .hover\:bg-slate-800\/60:hover,
+html.light .hover\:bg-slate-800\/40:hover,
+.light .hover\:bg-slate-800\/40:hover,
+html.light .hover\:bg-slate-800\/80:hover,
+.light .hover\:bg-slate-800\/80:hover,
+html.light .hover\:bg-slate-800:hover,
+.light .hover\:bg-slate-800:hover {
+  background-color: #f1f5f9;
+}
+
+html.light .text-slate-100,
+.light .text-slate-100,
+html.light .text-slate-200,
+.light .text-slate-200 {
+  color: #0f172a;
+}
+
+html.light .text-slate-300,
+.light .text-slate-300 {
+  color: #334155;
+}
+
+html.light .text-slate-400,
+.light .text-slate-400 {
+  color: #64748b;
+}
+
+html.light .border-slate-800,
+.light .border-slate-800,
+html.light .border-slate-800\/80,
+.light .border-slate-800\/80,
+html.light .border-slate-800\/90,
+.light .border-slate-800\/90,
+html.light .border-slate-700,
+.light .border-slate-700,
+html.light .border-slate-700\/80,
+.light .border-slate-700\/80 {
+  border-color: #e2e8f0;
+}
+
+/* 4. Search Bar */
+html.light #global-search-input,
+.light #global-search-input {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html.light #global-search-input:focus,
+.light #global-search-input:focus {
+  background-color: #ffffff;
+  border-color: #3b82f6;
+}
+
+html.light #global-search-input::placeholder,
+.light #global-search-input::placeholder {
+  color: #94a3b8;
+}
+
+/* 5. Dropdown & Context Menu */
+html.light #settings-dropdown,
+.light #settings-dropdown,
+html.light #context-menu,
+.light #context-menu {
+  background-color: rgba(255, 255, 255, 0.98);
+  border-color: #e2e8f0;
+  color: #0f172a;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
+}
+
+html.light #settings-dropdown button,
+.light #settings-dropdown button,
+html.light #context-menu button,
+.light #context-menu button {
+  color: #1e293b;
+}
+
+html.light #settings-dropdown button:hover,
+.light #settings-dropdown button:hover,
+html.light #context-menu button:hover,
+.light #context-menu button:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+/* 6. Details Panel */
+html.light #bookmark-details-panel,
+.light #bookmark-details-panel {
+  background-color: rgba(255, 255, 255, 0.95);
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+/* 7. Dialogs & Modals */
+html.light [role="dialog"],
+.light [role="dialog"] {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+}
+
+html.light [role="dialog"] input,
+.light [role="dialog"] input,
+html.light [role="dialog"] select,
+.light [role="dialog"] select,
+html.light [role="dialog"] textarea,
+.light [role="dialog"] textarea {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html.light [role="dialog"] input:focus,
+.light [role="dialog"] input:focus,
+html.light [role="dialog"] textarea:focus,
+.light [role="dialog"] textarea:focus {
+  background-color: #ffffff;
+  border-color: #3b82f6;
+}
+
+/* 8. Extension Popup Card in Light Mode */
+html.light #current-page-popup-card,
+.light #current-page-popup-card {
+  background-color: rgba(255, 255, 255, 0.98);
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html.light #current-page-popup-card input,
+.light #current-page-popup-card input,
+html.light #current-page-popup-card textarea,
+.light #current-page-popup-card textarea {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html.light #current-page-popup-card input:focus,
+.light #current-page-popup-card input:focus,
+html.light #current-page-popup-card textarea:focus,
+.light #current-page-popup-card textarea:focus {
+  background-color: #ffffff;
+  border-color: #3b82f6;
+}
+
+/* 9. Light Mode Notes in Tree & Details */
+html.light #bookmark-details-panel textarea,
+.light #bookmark-details-panel textarea {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html.light #bookmark-details-panel textarea:focus,
+.light #bookmark-details-panel textarea:focus {
+  background-color: #ffffff;
+  border-color: #3b82f6;
+}

@@ -170,8 +170,9 @@ export function searchTree(nodes: BookmarkNode[], query: string): { node: Bookma
       const titleMatch = item.title.toLowerCase().includes(cleanQuery);
       const urlMatch = item.url ? item.url.toLowerCase().includes(cleanQuery) : false;
       const pathMatch = parentPath.toLowerCase().includes(cleanQuery);
+      const noteMatch = item.note ? item.note.toLowerCase().includes(cleanQuery) : false;
 
-      if (item.type === 'bookmark' && (titleMatch || urlMatch || pathMatch)) {
+      if (item.type === 'bookmark' && (titleMatch || urlMatch || pathMatch || noteMatch)) {
         results.push({ node: item, path: parentPath || 'Bookmarks' });
       } else if (item.type === 'folder' && titleMatch) {
         results.push({ node: item, path: parentPath || 'Bookmarks' });

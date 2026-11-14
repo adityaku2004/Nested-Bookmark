@@ -10,6 +10,7 @@ import {
   GripVertical,
   Copy,
   FolderPlus,
+  FileText,
 } from 'lucide-react';
 
 interface BookmarkItemProps {
@@ -27,6 +28,7 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
     openBookmark,
     openContextMenu,
     openCreateFolderDialog,
+    openNoteDialog,
     setSelectedNodeId,
     toggleFavorite,
     addToast,
@@ -168,14 +170,48 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
         </span>
 
         {cleanUrl && (
-          <span className="text-[11px] text-slate-500 truncate hidden md:inline group-hover:text-slate-400 max-w-[200px]">
+          <span className="text-[11px] text-slate-500 truncate hidden md:inline group-hover:text-slate-400 max-w-[180px]">
             {cleanUrl}
           </span>
         )}
+
+        {/* Note indicator badge */}
+        {node.note && (
+          <button
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              openNoteDialog(node);
+            }}
+            className="hidden sm:flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors shrink-0 max-w-[140px] truncate"
+            title={`Note: ${node.note}\nClick to view/edit`}
+          >
+            <FileText className="w-2.5 h-2.5 shrink-0 text-amber-400" />
+            <span className="truncate">{node.note}</span>
+          </button>
+        )}
       </div>
 
-      {/* Right actions: Favorite toggle, Copy, Open, Context Menu trigger */}
+      {/* Right actions: Note, Favorite toggle, Copy, Open, Context Menu trigger */}
       <div className="flex items-center gap-1 shrink-0">
+        {/* Note Action button */}
+        <button
+          id={`note-btn-${node.id}`}
+          type="button"
+          onClick={e => {
+            e.stopPropagation();
+            openNoteDialog(node);
+          }}
+          className={`p-1 rounded transition-colors ${
+            node.note
+              ? 'text-amber-400 hover:text-amber-300 hover:bg-amber-500/20'
+              : 'text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-400 hover:bg-slate-700/60'
+          }`}
+          title={node.note ? 'Edit note' : 'Add note to this link'}
+        >
+          <FileText className="w-3.5 h-3.5" />
+        </button>
+
         {/* Favorite Star */}
         <button
           id={`fav-btn-${node.id}`}

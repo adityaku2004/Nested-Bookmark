@@ -10,6 +10,7 @@ import { CreateFolderDialog } from '../Dialogs/CreateFolderDialog';
 import { MoveDialog } from '../Dialogs/MoveDialog';
 import { ConfirmDeleteDialog } from '../Dialogs/ConfirmDeleteDialog';
 import { RenameDialog } from '../Dialogs/RenameDialog';
+import { NoteDialog } from '../Dialogs/NoteDialog';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
 import { ToastContainer } from '../Toast/ToastContainer';
 import { CurrentPageBookmarkPopup } from '../CurrentPagePopup/CurrentPageBookmarkPopup';
@@ -37,6 +38,7 @@ export const BookmarkManager: React.FC = () => {
     openContextMenu,
     viewMode,
     setViewMode,
+    theme,
   } = useBookmarks();
 
   // Find the currently active folder node to display as breadcrumb header
@@ -46,7 +48,9 @@ export const BookmarkManager: React.FC = () => {
   return (
     <div
       id="bookmark-manager-root"
-      className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col font-sans antialiased selection:bg-blue-600 selection:text-white"
+      className={`min-h-screen ${
+        theme === 'light' ? 'bg-slate-50 text-slate-900 light' : 'bg-[#090d16] text-slate-100 dark'
+      } flex flex-col font-sans antialiased selection:bg-blue-600 selection:text-white transition-colors duration-150`}
     >
       {/* Top Header */}
       <BookmarkHeader />
@@ -57,7 +61,9 @@ export const BookmarkManager: React.FC = () => {
         {viewMode === 'popup' ? (
           <div
             id="extension-popup-view"
-            className="flex-1 flex flex-col items-center justify-center p-6 bg-radial from-slate-900 to-[#090d16]"
+            className={`flex-1 flex flex-col items-center justify-center p-6 ${
+              theme === 'light' ? 'bg-slate-200/70' : 'bg-radial from-slate-900 to-[#090d16]'
+            }`}
           >
             <div className="mb-4 text-center max-w-sm">
               <span className="text-[11px] font-semibold text-blue-400 uppercase tracking-wider">
@@ -179,6 +185,7 @@ export const BookmarkManager: React.FC = () => {
       <MoveDialog />
       <ConfirmDeleteDialog />
       <RenameDialog />
+      <NoteDialog />
 
       {/* Global Right Click Context Menu */}
       <ContextMenu />

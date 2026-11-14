@@ -12,10 +12,13 @@ export default function App() {
   const [isPopupRoute, setIsPopupRoute] = useState(false);
 
   useEffect(() => {
-    // Check if loaded in extension popup context via hash or query param: ?popup=true or #popup
+    // Check if loaded in extension popup context via popup.html, hash, or query param
     const checkPopup = () => {
       const urlParams = new URLSearchParams(window.location.search);
-      const isPopup = urlParams.get('mode') === 'popup' || window.location.hash === '#popup';
+      const isPopup =
+        window.location.pathname.endsWith('popup.html') ||
+        urlParams.get('mode') === 'popup' ||
+        window.location.hash === '#popup';
       setIsPopupRoute(isPopup);
     };
 

@@ -14,6 +14,7 @@ export const AddBookmarkDialog: React.FC = () => {
 
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
+  const [note, setNote] = useState('');
   const [selectedFolderId, setSelectedFolderId] = useState<string>('root-bookmarks');
   const [submitting, setSubmitting] = useState(false);
 
@@ -21,6 +22,7 @@ export const AddBookmarkDialog: React.FC = () => {
     if (isAddBookmarkOpen) {
       setTitle('');
       setUrl('');
+      setNote('');
       setSelectedFolderId(addBookmarkParentId || 'root-bookmarks');
     }
   }, [isAddBookmarkOpen, addBookmarkParentId]);
@@ -39,7 +41,13 @@ export const AddBookmarkDialog: React.FC = () => {
     const finalTitle = title.trim() || finalUrl;
 
     setSubmitting(true);
-    const result = await createBookmark(selectedFolderId, finalTitle, finalUrl);
+    const result = await createBookmark(
+      selectedFolderId,
+      finalTitle,
+      finalUrl,
+      undefined,
+      note.trim() || undefined
+    );
     setSubmitting(false);
 
     if (result) {
@@ -110,6 +118,21 @@ export const AddBookmarkDialog: React.FC = () => {
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-800 bg-slate-950/80 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center justify-between">
+              <span>Personal Note (optional)</span>
+              <span className="text-[11px] text-slate-500 font-normal">Attached to link</span>
+            </label>
+            <textarea
+              id="bookmark-note-input"
+              rows={2}
+              placeholder="e.g. Reference for authentication docs, chapter 4..."
+              value={note}
+              onChange={e => setNote(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-800 bg-slate-950/80 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors resize-none"
+            />
           </div>
 
           <div>

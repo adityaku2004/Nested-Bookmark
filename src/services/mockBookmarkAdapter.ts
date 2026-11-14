@@ -36,6 +36,8 @@ export const INITIAL_BOOKMARK_DATA: BookmarkNode[] = [
                 dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 18,
                 favorite: true,
                 visitCount: 42,
+                note: 'Official docs for React 19, hooks, Suspense and Server Components.',
+                noteModified: Date.now() - 1000 * 60 * 60 * 24 * 18,
               },
               {
                 id: 'bm-react-tut',
@@ -47,6 +49,8 @@ export const INITIAL_BOOKMARK_DATA: BookmarkNode[] = [
                 dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 15,
                 favorite: false,
                 visitCount: 19,
+                note: 'Interactive tutorials for state management, effects, and custom hooks.',
+                noteModified: Date.now() - 1000 * 60 * 60 * 24 * 15,
               },
             ],
           },
@@ -67,6 +71,8 @@ export const INITIAL_BOOKMARK_DATA: BookmarkNode[] = [
                 dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 14,
                 favorite: true,
                 visitCount: 33,
+                note: 'The ultimate standard reference for modern JavaScript ECMAScript APIs and Web APIs.',
+                noteModified: Date.now() - 1000 * 60 * 60 * 24 * 14,
               },
               {
                 id: 'bm-javascript-info',
@@ -98,6 +104,8 @@ export const INITIAL_BOOKMARK_DATA: BookmarkNode[] = [
                 dateAdded: Date.now() - 1000 * 60 * 60 * 24 * 10,
                 favorite: true,
                 visitCount: 28,
+                note: 'Tailwind v4 utility classes, color palettes, and flexbox cheatsheets.',
+                noteModified: Date.now() - 1000 * 60 * 60 * 24 * 10,
               },
               {
                 id: 'bm-css-tricks',
@@ -330,7 +338,8 @@ export class MockBookmarkAdapter implements BookmarkProvider {
     title: string,
     url: string,
     favicon?: string,
-    index?: number
+    index?: number,
+    note?: string
   ): Promise<BookmarkNode> {
     const newBookmark: BookmarkNode = {
       id: `bm-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -343,6 +352,8 @@ export class MockBookmarkAdapter implements BookmarkProvider {
       dateModified: Date.now(),
       favorite: false,
       visitCount: 0,
+      note: note ? note.trim() : undefined,
+      noteModified: note ? Date.now() : undefined,
     };
 
     const targetParentId = newBookmark.parentId;
@@ -374,8 +385,12 @@ export class MockBookmarkAdapter implements BookmarkProvider {
       throw new Error(`Node with ID ${id} not found`);
     }
 
+    const noteModifiedChanges =
+      changes.note !== undefined ? { noteModified: Date.now() } : {};
+
     Object.assign(node, {
       ...changes,
+      ...noteModifiedChanges,
       dateModified: Date.now(),
     });
 
@@ -450,7 +465,8 @@ export class MockBookmarkAdapter implements BookmarkProvider {
       for (const item of items) {
         if (
           item.title.toLowerCase().includes(q) ||
-          (item.url && item.url.toLowerCase().includes(q))
+          (item.url && item.url.toLowerCase().includes(q)) ||
+          (item.note && item.note.toLowerCase().includes(q))
         ) {
           results.push(item);
         }

@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Cross-Browser Bookmark Manager",
+  "version": "1.0.0",
+  "description": "Cross-browser bookmark manager extension for Chrome and Firefox with multiple root directories, tree hierarchy, drag-and-drop, and popup mode.",
+  "permissions": [
+    "bookmarks",
+    "storage",
+    "tabs",
+    "activeTab"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Cross-Browser Bookmark Manager",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "cross-browser-bookmarks@local.addon",
+      "strict_min_version": "109.0"
+    }
+  }
+}

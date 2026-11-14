@@ -1,6 +1,7 @@
 import { BookmarkNode } from '../types/bookmark';
 import { BookmarkProvider } from './bookmarkProvider';
 import { MockBookmarkAdapter } from './mockBookmarkAdapter';
+import { bookmarkMetadataService } from './bookmarkMetadataService';
 
 declare global {
   interface Window {
@@ -31,8 +32,10 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
     return typeof window !== 'undefined' && !!window.browser?.bookmarks;
   }
 
-  private transformFirefoxNode(node: any): BookmarkNode {
+  private transformFirefoxNode(node: any, metadataMap?: Record<string, any>): BookmarkNode {
     const isFolder = node.type === 'folder' || (!node.url && node.children);
+    const meta = metadataMap ? metadataMap[node.id] : undefined;
+
     return {
       id: node.id,
       type: isFolder ? 'folder' : 'bookmark',
@@ -40,8 +43,12 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
       url: node.url,
       parentId: node.parentId || null,
       dateAdded: node.dateAdded || Date.now(),
-      children: node.children ? node.children.map((c: any) => this.transformFirefoxNode(c)) : undefined,
+      children: node.children ? node.children.map((c: any) => this.transformFirefoxNode(c, metadataMap)) : undefined,
       favicon: node.url ? `https://www.google.com/s2/favicons?domain=${new URL(node.url).hostname}&sz=32` : undefined,
+      note: meta?.note,
+      noteModified: meta?.noteModified,
+      favorite: meta?.favorite || false,
+      visitCount: meta?.visitCount || 0,
     };
   }
 
@@ -49,8 +56,11 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
     if (!this.isAvailable()) {
       return this.fallbackAdapter.getTree();
     }
-    const tree = await window.browser!.bookmarks!.getTree();
-    return tree.map((n: any) => this.transformFirefoxNode(n));
+    const [tree, metadataMap] = await Promise.all([
+      window.browser!.bookmarks!.getTree(),
+      bookmarkMetadataService.loadAll(),
+    ]);
+    return tree.map((n: any) => this.transformFirefoxNode(n, metadataMap));
   }
 
   async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
@@ -71,10 +81,11 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
     title: string,
     url: string,
     favicon?: string,
-    index?: number
+    index?: number,
+    note?: string
   ): Promise<BookmarkNode> {
     if (!this.isAvailable()) {
-      return this.fallbackAdapter.createBookmark(parentId, title, url, favicon, index);
+      return this.fallbackAdapter.createBookmark(parentId, title, url, favicon, index, note);
     }
     const created = await window.browser!.bookmarks!.create({
       parentId: parentId || undefined,
@@ -82,8 +93,20 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
       url,
       index,
     });
+
+    if (note) {
+      await bookmarkMetadataService.setMetadata(created.id, {
+        note: note.trim(),
+        noteModified: Date.now(),
+      });
+    }
+
     const transformed = this.transformFirefoxNode(created);
     if (favicon) transformed.favicon = favicon;
+    if (note) {
+      transformed.note = note.trim();
+      transformed.noteModified = Date.now();
+    }
     return transformed;
   }
 
@@ -91,17 +114,46 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
     if (!this.isAvailable()) {
       return this.fallbackAdapter.update(id, changes);
     }
-    const updated = await window.browser!.bookmarks!.update(id, {
-      title: changes.title,
-      url: changes.url,
-    });
-    return this.transformFirefoxNode(updated);
+
+    let updatedNode: any = null;
+    if (changes.title !== undefined || changes.url !== undefined) {
+      updatedNode = await window.browser!.bookmarks!.update(id, {
+        title: changes.title,
+        url: changes.url,
+      });
+    }
+
+    if (changes.note !== undefined || changes.favorite !== undefined || changes.visitCount !== undefined) {
+      const metaUpdates: any = {};
+      if (changes.note !== undefined) {
+        metaUpdates.note = changes.note;
+        metaUpdates.noteModified = Date.now();
+      }
+      if (changes.favorite !== undefined) metaUpdates.favorite = changes.favorite;
+      if (changes.visitCount !== undefined) metaUpdates.visitCount = changes.visitCount;
+
+      await bookmarkMetadataService.setMetadata(id, metaUpdates);
+    }
+
+    const meta = await bookmarkMetadataService.getMetadata(id);
+    const transformed = updatedNode
+      ? this.transformFirefoxNode(updatedNode)
+      : { id, type: 'bookmark' as const, title: changes.title || '' };
+
+    return {
+      ...transformed,
+      ...changes,
+      note: meta?.note,
+      noteModified: meta?.noteModified,
+      favorite: meta?.favorite ?? changes.favorite,
+    };
   }
 
   async remove(id: string): Promise<void> {
     if (!this.isAvailable()) {
       return this.fallbackAdapter.remove(id);
     }
+    await bookmarkMetadataService.deleteMetadata(id);
     try {
       await window.browser!.bookmarks!.removeTree(id);
     } catch {
