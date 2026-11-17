@@ -23,6 +23,8 @@ export interface FolderOption {
   title: string;
   path: string;
   depth: number;
+  bookmarkCount?: number;
+  totalBookmarkCount?: number;
 }
 
 export interface ToastInfo {

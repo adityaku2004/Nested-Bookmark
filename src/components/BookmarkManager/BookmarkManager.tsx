@@ -14,15 +14,14 @@ import { NoteDialog } from '../Dialogs/NoteDialog';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
 import { ToastContainer } from '../Toast/ToastContainer';
 import { CurrentPageBookmarkPopup } from '../CurrentPagePopup/CurrentPageBookmarkPopup';
-import { findNodeById, getNodePath } from '../../utils/treeUtils';
+import { findNodeById, getNodePath, collectFolderBookmarks } from '../../utils/treeUtils';
 import {
   Folder,
   FolderPlus,
   BookmarkPlus,
-  Maximize2,
   ChevronRight,
-  SlidersHorizontal,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
 
 export const BookmarkManager: React.FC = () => {
@@ -36,6 +35,7 @@ export const BookmarkManager: React.FC = () => {
     openAddBookmarkDialog,
     openCreateFolderDialog,
     openContextMenu,
+    openAllFolderTabs,
     viewMode,
     setViewMode,
     theme,
@@ -44,6 +44,12 @@ export const BookmarkManager: React.FC = () => {
   // Find the currently active folder node to display as breadcrumb header
   const activeFolderNode = selectedFolderId ? findNodeById(tree, selectedFolderId) : null;
   const path = selectedFolderId ? getNodePath(tree, selectedFolderId) : [];
+  const activeFolderDirectCount = activeFolderNode
+    ? collectFolderBookmarks(activeFolderNode, false).length
+    : 0;
+  const activeFolderTotalCount = activeFolderNode
+    ? collectFolderBookmarks(activeFolderNode, true).length
+    : 0;
 
   return (
     <div
@@ -66,14 +72,22 @@ export const BookmarkManager: React.FC = () => {
             }`}
           >
             <div className="mb-4 text-center max-w-sm">
-              <span className="text-[11px] font-semibold text-blue-400 uppercase tracking-wider">
+              <span className="text-[11px] font-semibold text-blue-500 uppercase tracking-wider">
                 Interactive Preview
               </span>
-              <h2 className="text-base font-bold text-white mt-0.5">
+              <h2
+                className={`text-base font-bold mt-0.5 ${
+                  theme === 'light' ? 'text-slate-900' : 'text-white'
+                }`}
+              >
                 Browser Extension Popup Mode
               </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                This simulated popup triggers when clicking the extension icon while browsing any webpage in Firefox or Chrome.
+              <p
+                className={`text-xs mt-1 ${
+                  theme === 'light' ? 'text-slate-600' : 'text-slate-400'
+                }`}
+              >
+                Save the current tab to any folder, launch all folder tabs, and test Incognito mode directly inside the extension popup.
               </p>
             </div>
 
@@ -136,6 +150,29 @@ export const BookmarkManager: React.FC = () => {
 
                 {/* Subheader Quick Actions */}
                 <div className="flex items-center gap-2 shrink-0">
+                  {activeFolderNode && activeFolderTotalCount > 0 && (
+                    <button
+                      id="subheader-open-all-tabs-btn"
+                      type="button"
+                      onClick={() =>
+                        openAllFolderTabs(activeFolderNode.id, {
+                          includeSubfolders: activeFolderDirectCount === 0,
+                        })
+                      }
+                      className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-900 text-slate-200 border border-slate-700 hover:bg-slate-800 hover:text-white transition-colors"
+                      title={`Open all ${
+                        activeFolderDirectCount > 0
+                          ? activeFolderDirectCount
+                          : activeFolderTotalCount
+                      } tab(s) from "${activeFolderNode.title}"`}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+                      <span className="hidden sm:inline">
+                        Open All ({activeFolderDirectCount > 0 ? activeFolderDirectCount : activeFolderTotalCount})
+                      </span>
+                    </button>
+                  )}
+
                   <button
                     id="subheader-add-bookmark-btn"
                     type="button"

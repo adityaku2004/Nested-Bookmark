@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BookmarkNode, DropPosition } from '../../types/bookmark';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { BookmarkItem } from './BookmarkItem';
+import { countDescendants } from '../../utils/treeUtils';
 import {
   Folder,
   FolderOpen,
@@ -12,6 +13,7 @@ import {
   Plus,
   FolderPlus,
   Trash2,
+  ExternalLink,
 } from 'lucide-react';
 
 interface BookmarkFolderProps {
@@ -31,6 +33,7 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
     openAddBookmarkDialog,
     openCreateFolderDialog,
     openDeleteDialog,
+    openAllFolderTabs,
     setDragItem,
     handleDrop,
   } = useBookmarks();
@@ -44,6 +47,7 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
   const children = node.children || [];
   const bookmarkCount = children.filter(c => c.type === 'bookmark').length;
   const folderCount = children.filter(c => c.type === 'folder').length;
+  const { bookmarks: totalBookmarkCount } = countDescendants(node);
   const indentPadding = Math.min(depth * 18 + 12, 180);
 
   // Drag & Drop
@@ -181,6 +185,26 @@ export const BookmarkFolder: React.FC<BookmarkFolderProps> = ({ node, depth = 0 
 
         {/* Right side actions */}
         <div className="flex items-center gap-1 shrink-0">
+          {/* Quick open all tabs in this folder */}
+          {totalBookmarkCount > 0 && (
+            <button
+              id={`quick-open-folder-tabs-${node.id}`}
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                openAllFolderTabs(node.id, { includeSubfolders: bookmarkCount === 0 });
+              }}
+              className="p-1 rounded text-slate-400 hover:text-blue-400 hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all"
+              title={
+                bookmarkCount > 0
+                  ? `Open all ${bookmarkCount} tab${bookmarkCount === 1 ? '' : 's'} in this folder`
+                  : `Open all ${totalBookmarkCount} tab${totalBookmarkCount === 1 ? '' : 's'} (including subfolders)`
+              }
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          )}
+
           {/* Quick add bookmark inside this folder */}
           <button
             id={`quick-add-to-folder-${node.id}`}

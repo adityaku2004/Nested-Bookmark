@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "Cross-Browser Bookmark Manager",
   "version": "1.0.0",
-  "description": "Cross-browser bookmark manager extension for Chrome and Firefox with multiple root directories, tree hierarchy, drag-and-drop, and popup mode.",
+  "description": "Cross-browser bookmark manager extension for Chrome and Firefox with multiple root directories, folder tab launching, link notes, and incognito mode support.",
+  "incognito": "spanning",
   "permissions": [
     "bookmarks",
     "storage",

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
+import { collectFolderBookmarks } from '../../utils/treeUtils';
 import {
   ExternalLink,
   FolderPlus,
@@ -12,6 +13,7 @@ import {
   Star,
   Layers,
   FileText,
+  Shield,
 } from 'lucide-react';
 
 export const ContextMenu: React.FC = () => {
@@ -25,6 +27,8 @@ export const ContextMenu: React.FC = () => {
     openRenameDialog,
     openNoteDialog,
     openBookmark,
+    openAllFolderTabs,
+    isIncognito,
     toggleFavorite,
     addToast,
   } = useBookmarks();
@@ -50,12 +54,14 @@ export const ContextMenu: React.FC = () => {
 
   const { node, isBackground } = contextMenu;
   const isFolder = node?.type === 'folder';
+  const directFolderCount = isFolder && node ? collectFolderBookmarks(node, false).length : 0;
+  const totalFolderCount = isFolder && node ? collectFolderBookmarks(node, true).length : 0;
 
   // Calculate position constrained within viewport
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const menuWidth = 190;
-  const menuHeight = 240;
+  const menuWidth = 205;
+  const menuHeight = isFolder ? 320 : 280;
 
   const left = Math.min(contextMenu.x, viewportWidth - menuWidth - 10);
   const top = Math.min(contextMenu.y, viewportHeight - menuHeight - 10);
@@ -105,6 +111,52 @@ export const ContextMenu: React.FC = () => {
           <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate">
             📁 {node.title}
           </div>
+          {directFolderCount > 0 && (
+            <button
+              id="ctx-folder-open-all"
+              type="button"
+              onClick={() => {
+                openAllFolderTabs(node.id, { includeSubfolders: false });
+                closeContextMenu();
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left font-medium"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <span className="truncate">Open All Tabs ({directFolderCount})</span>
+            </button>
+          )}
+          {totalFolderCount > directFolderCount && (
+            <button
+              id="ctx-folder-open-all-recursive"
+              type="button"
+              onClick={() => {
+                openAllFolderTabs(node.id, { includeSubfolders: true });
+                closeContextMenu();
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyan-600/20 hover:text-cyan-300 transition-colors text-left"
+            >
+              <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="truncate">Open All + Subfolders ({totalFolderCount})</span>
+            </button>
+          )}
+          {!isIncognito && totalFolderCount > 0 && (
+            <button
+              id="ctx-folder-open-incognito"
+              type="button"
+              onClick={() => {
+                openAllFolderTabs(node.id, {
+                  includeSubfolders: directFolderCount === 0,
+                  incognito: true,
+                });
+                closeContextMenu();
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-600/20 hover:text-violet-300 transition-colors text-left"
+            >
+              <Shield className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+              <span className="truncate">Open All in Incognito</span>
+            </button>
+          )}
+          {totalFolderCount > 0 && <div className="h-px bg-slate-800 my-1" />}
           <button
             id="ctx-folder-new-subfolder"
             type="button"

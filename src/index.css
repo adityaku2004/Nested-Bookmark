@@ -232,6 +232,8 @@ html.light #global-search-input::placeholder,
 /* 5. Dropdown & Context Menu */
 html.light #settings-dropdown,
 .light #settings-dropdown,
+html.light #bookmark-context-menu,
+.light #bookmark-context-menu,
 html.light #context-menu,
 .light #context-menu {
   background-color: rgba(255, 255, 255, 0.98);
@@ -242,6 +244,8 @@ html.light #context-menu,
 
 html.light #settings-dropdown button,
 .light #settings-dropdown button,
+html.light #bookmark-context-menu button,
+.light #bookmark-context-menu button,
 html.light #context-menu button,
 .light #context-menu button {
   color: #1e293b;
@@ -249,6 +253,8 @@ html.light #context-menu button,
 
 html.light #settings-dropdown button:hover,
 .light #settings-dropdown button:hover,
+html.light #bookmark-context-menu button:hover,
+.light #bookmark-context-menu button:hover,
 html.light #context-menu button:hover,
 .light #context-menu button:hover {
   background-color: #f1f5f9;
@@ -272,8 +278,8 @@ html.light [role="dialog"],
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
 }
 
-html.light [role="dialog"] input,
-.light [role="dialog"] input,
+html.light [role="dialog"] input:not(#folder-selector-search),
+.light [role="dialog"] input:not(#folder-selector-search),
 html.light [role="dialog"] select,
 .light [role="dialog"] select,
 html.light [role="dialog"] textarea,
@@ -283,8 +289,8 @@ html.light [role="dialog"] textarea,
   color: #0f172a;
 }
 
-html.light [role="dialog"] input:focus,
-.light [role="dialog"] input:focus,
+html.light [role="dialog"] input:not(#folder-selector-search):focus,
+.light [role="dialog"] input:not(#folder-selector-search):focus,
 html.light [role="dialog"] textarea:focus,
 .light [role="dialog"] textarea:focus {
   background-color: #ffffff;
@@ -299,8 +305,8 @@ html.light #current-page-popup-card,
   color: #0f172a;
 }
 
-html.light #current-page-popup-card input,
-.light #current-page-popup-card input,
+html.light #current-page-popup-card input:not(#folder-selector-search):not(#popup-page-title-input):not(#popup-page-url-input):not([type="checkbox"]),
+.light #current-page-popup-card input:not(#folder-selector-search):not(#popup-page-title-input):not(#popup-page-url-input):not([type="checkbox"]),
 html.light #current-page-popup-card textarea,
 .light #current-page-popup-card textarea {
   background-color: #f8fafc;
@@ -308,8 +314,8 @@ html.light #current-page-popup-card textarea,
   color: #0f172a;
 }
 
-html.light #current-page-popup-card input:focus,
-.light #current-page-popup-card input:focus,
+html.light #current-page-popup-card input:not(#folder-selector-search):not(#popup-page-title-input):not(#popup-page-url-input):not([type="checkbox"]):focus,
+.light #current-page-popup-card input:not(#folder-selector-search):not(#popup-page-title-input):not(#popup-page-url-input):not([type="checkbox"]):focus,
 html.light #current-page-popup-card textarea:focus,
 .light #current-page-popup-card textarea:focus {
   background-color: #ffffff;

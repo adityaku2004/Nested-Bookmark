@@ -2,6 +2,7 @@ import { BookmarkNode } from '../types/bookmark';
 import { BookmarkProvider } from './bookmarkProvider';
 import { MockBookmarkAdapter } from './mockBookmarkAdapter';
 import { bookmarkMetadataService } from './bookmarkMetadataService';
+import { getFaviconUrl } from '../utils/treeUtils';
 
 declare global {
   interface Window {
@@ -14,6 +15,26 @@ declare global {
         removeTree(id: string): Promise<void>;
         move(id: string, destination: { parentId?: string; index?: number }): Promise<any>;
         search(query: string | object): Promise<any[]>;
+      };
+      tabs?: {
+        query(queryInfo: { active?: boolean; currentWindow?: boolean }): Promise<any[]>;
+        create(createProperties: { url: string; windowId?: number; active?: boolean }): Promise<any>;
+      };
+      windows?: {
+        getCurrent(): Promise<any>;
+        create(createData: { url?: string | string[]; incognito?: boolean; focused?: boolean }): Promise<any>;
+      };
+      runtime?: {
+        getURL(path: string): string;
+      };
+      extension?: {
+        inIncognitoContext?: boolean;
+      };
+      storage?: {
+        local?: {
+          get(keys: string | string[]): Promise<any>;
+          set(items: Record<string, any>): Promise<void>;
+        };
       };
     };
   }
@@ -44,7 +65,7 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
       parentId: node.parentId || null,
       dateAdded: node.dateAdded || Date.now(),
       children: node.children ? node.children.map((c: any) => this.transformFirefoxNode(c, metadataMap)) : undefined,
-      favicon: node.url ? `https://www.google.com/s2/favicons?domain=${new URL(node.url).hostname}&sz=32` : undefined,
+      favicon: node.url ? getFaviconUrl(node.url) || undefined : undefined,
       note: meta?.note,
       noteModified: meta?.noteModified,
       favorite: meta?.favorite || false,
@@ -60,7 +81,15 @@ export class FirefoxBookmarkAdapter implements BookmarkProvider {
       window.browser!.bookmarks!.getTree(),
       bookmarkMetadataService.loadAll(),
     ]);
-    return tree.map((n: any) => this.transformFirefoxNode(n, metadataMap));
+    const transformed = tree.map((n: any) => this.transformFirefoxNode(n, metadataMap));
+    // Firefox returns an invisible root container ('root________') that cannot directly hold bookmarks.
+    if (transformed.length === 1 && transformed[0].id === 'root________' && transformed[0].children) {
+      return transformed[0].children.map(child => ({
+        ...child,
+        parentId: null,
+      }));
+    }
+    return transformed;
   }
 
   async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {

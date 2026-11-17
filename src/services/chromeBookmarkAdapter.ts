@@ -2,6 +2,7 @@ import { BookmarkNode } from '../types/bookmark';
 import { BookmarkProvider } from './bookmarkProvider';
 import { MockBookmarkAdapter } from './mockBookmarkAdapter';
 import { bookmarkMetadataService } from './bookmarkMetadataService';
+import { getFaviconUrl } from '../utils/treeUtils';
 
 declare global {
   interface Window {
@@ -14,6 +15,27 @@ declare global {
         removeTree(id: string): Promise<void>;
         move(id: string, destination: { parentId?: string; index?: number }): Promise<any>;
         search(query: string | object): Promise<any[]>;
+      };
+      tabs?: {
+        query(queryInfo: { active?: boolean; currentWindow?: boolean }, callback?: (tabs: any[]) => void): Promise<any[]>;
+        create(createProperties: { url: string; windowId?: number; active?: boolean }, callback?: (tab: any) => void): Promise<any>;
+      };
+      windows?: {
+        getCurrent(callback?: (win: any) => void): Promise<any>;
+        create(createData: { url?: string | string[]; incognito?: boolean; focused?: boolean }, callback?: (win: any) => void): Promise<any>;
+      };
+      runtime?: {
+        getURL(path: string): string;
+        lastError?: { message?: string };
+      };
+      extension?: {
+        inIncognitoContext?: boolean;
+      };
+      storage?: {
+        local?: {
+          get(keys: string | string[], callback: (result: any) => void): void;
+          set(items: Record<string, any>, callback?: () => void): void;
+        };
       };
     };
   }
@@ -44,7 +66,7 @@ export class ChromeBookmarkAdapter implements BookmarkProvider {
       parentId: node.parentId || null,
       dateAdded: node.dateAdded || Date.now(),
       children: node.children ? node.children.map((c: any) => this.transformChromeNode(c, metadataMap)) : undefined,
-      favicon: node.url ? `https://www.google.com/s2/favicons?domain=${new URL(node.url).hostname}&sz=32` : undefined,
+      favicon: node.url ? getFaviconUrl(node.url) || undefined : undefined,
       note: meta?.note,
       noteModified: meta?.noteModified,
       favorite: meta?.favorite || false,
@@ -60,7 +82,16 @@ export class ChromeBookmarkAdapter implements BookmarkProvider {
       window.chrome!.bookmarks!.getTree(),
       bookmarkMetadataService.loadAll(),
     ]);
-    return tree.map((n: any) => this.transformChromeNode(n, metadataMap));
+    const transformed = tree.map((n: any) => this.transformChromeNode(n, metadataMap));
+    // Chrome returns an invisible root container node ('0') that cannot directly hold bookmarks.
+    // Unwrap its children ('Bookmarks bar', 'Other bookmarks', etc.) as top-level root folders.
+    if (transformed.length === 1 && transformed[0].id === '0' && transformed[0].children) {
+      return transformed[0].children.map(child => ({
+        ...child,
+        parentId: null,
+      }));
+    }
+    return transformed;
   }
 
   async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {

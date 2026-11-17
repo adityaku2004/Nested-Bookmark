@@ -2,7 +2,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { BookmarkNode } from '../../types/bookmark';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { FolderSelector } from '../FolderSelector/FolderSelector';
-import { getNodePath, getFaviconUrl } from '../../utils/treeUtils';
+import {
+  getNodePath,
+  getFaviconUrl,
+  findNodeById,
+  findDefaultWritableFolderId,
+  collectFolderBookmarks,
+  formatUrlPreview,
+} from '../../utils/treeUtils';
 import {
   Bookmark,
   FolderPlus,
@@ -10,12 +17,13 @@ import {
   AlertCircle,
   Globe,
   ExternalLink,
-  ChevronRight,
-  Sparkles,
   ArrowLeft,
   Sun,
   Moon,
   FileText,
+  Layers,
+  Shield,
+  FolderOpen,
 } from 'lucide-react';
 
 interface CurrentPageBookmarkPopupProps {
@@ -26,7 +34,11 @@ interface CurrentPageBookmarkPopupProps {
   onOpenFolder?: (folderId: string) => void;
 }
 
-// Pre-configured popular simulator pages for user to test extension behavior
+type PopupTab = 'save' | 'open';
+
+const LAST_FOLDER_STORAGE_KEY = 'bookmark_manager_last_folder_id';
+
+// Pre-configured popular simulator pages for user to test extension behavior in web preview
 const PRESET_PAGES = [
   {
     title: 'React – The library for web and native user interfaces',
@@ -62,43 +74,100 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     createBookmark,
     createFolder,
     updateBookmarkNote,
+    moveNode,
     setSelectedFolderId,
     setViewMode,
-    addToast,
     theme,
     toggleTheme,
+    isIncognito,
+    simulatedIncognito,
+    setSimulatedIncognito,
+    openAllFolderTabs,
   } = useBookmarks();
 
-  // Active page state (defaults to prop or first preset)
+  const hasExtensionTabsApi =
+    typeof window !== 'undefined' &&
+    Boolean(window.chrome?.tabs?.query || window.browser?.tabs?.query);
+
+  // Popup sub-view: Save current tab OR Open all tabs in a folder
+  const [activeTab, setActiveTab] = useState<PopupTab>('save');
+  const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(false);
+
+  // Active page state (defaults to prop or first preset when not inside extension)
   const [selectedPresetIdx, setSelectedPresetIdx] = useState(0);
   const activePreset = PRESET_PAGES[selectedPresetIdx];
 
   const [title, setTitle] = useState(propTitle || activePreset.title);
   const [url, setUrl] = useState(propUrl || activePreset.url);
+  const [activeFavicon, setActiveFavicon] = useState<string | undefined>(
+    propFavicon || (!hasExtensionTabsApi ? activePreset.favicon : undefined)
+  );
+  const [activeWindowId, setActiveWindowId] = useState<number | undefined>(undefined);
   const [note, setNote] = useState('');
-  const [targetFolderId, setTargetFolderId] = useState<string>('folder-react');
 
-  // Query actual browser tab if running as loaded extension
+  // Target folder state (validated against active tree across Mock / Chrome / Firefox)
+  const [targetFolderId, setTargetFolderId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(LAST_FOLDER_STORAGE_KEY);
+        if (saved) return saved;
+      } catch {
+        // Ignore storage error
+      }
+    }
+    return null;
+  });
+
+  // Ensure targetFolderId always points to an existing folder in the loaded tree
+  useEffect(() => {
+    if (tree.length === 0) return;
+    const valid = targetFolderId ? findNodeById(tree, targetFolderId) : null;
+    if (!valid || valid.type !== 'folder') {
+      const fallback = findDefaultWritableFolderId(tree);
+      if (fallback) {
+        setTargetFolderId(fallback);
+      }
+    }
+  }, [tree, targetFolderId]);
+
+  const handleSelectTargetFolder = (folderId: string | null) => {
+    setTargetFolderId(folderId);
+    if (folderId) {
+      try {
+        localStorage.setItem(LAST_FOLDER_STORAGE_KEY, folderId);
+      } catch {
+        // Ignore storage error
+      }
+    }
+  };
+
+  // Query actual browser tab if running as loaded extension (works in both Normal and Incognito windows)
   useEffect(() => {
     const fetchActiveTab = async () => {
       try {
-        const chromeApi = (window as any).chrome?.tabs;
-        const browserApi = (window as any).browser?.tabs;
-        if (chromeApi?.query) {
-          chromeApi.query({ active: true, currentWindow: true }, (tabs: any[]) => {
-            if (tabs && tabs[0]) {
-              const active = tabs[0];
-              if (active.title) setTitle(active.title);
-              if (active.url) setUrl(active.url);
-            }
-          });
-        } else if (browserApi?.query) {
+        const browserApi = window.browser?.tabs;
+        const chromeApi = window.chrome?.tabs;
+
+        if (browserApi?.query) {
           const tabs = await browserApi.query({ active: true, currentWindow: true });
-          if (tabs && tabs[0]) {
-            const active = tabs[0];
+          const active = tabs?.[0];
+          if (active) {
             if (active.title) setTitle(active.title);
             if (active.url) setUrl(active.url);
+            if (active.favIconUrl) setActiveFavicon(active.favIconUrl);
+            if (typeof active.windowId === 'number') setActiveWindowId(active.windowId);
           }
+        } else if (chromeApi?.query) {
+          chromeApi.query({ active: true, currentWindow: true }, tabs => {
+            if (window.chrome?.runtime?.lastError) return;
+            const active = tabs?.[0];
+            if (active) {
+              if (active.title) setTitle(active.title);
+              if (active.url) setUrl(active.url);
+              if (active.favIconUrl) setActiveFavicon(active.favIconUrl);
+              if (typeof active.windowId === 'number') setActiveWindowId(active.windowId);
+            }
+          });
         }
       } catch (e) {
         console.warn('Active tab query not available:', e);
@@ -109,10 +178,13 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
 
   const handleReturnToManager = () => {
     if (typeof window !== 'undefined') {
-      const runtimeApi = (window as any).chrome?.runtime || (window as any).browser?.runtime;
-      const tabsApi = (window as any).chrome?.tabs || (window as any).browser?.tabs;
+      const runtimeApi = window.chrome?.runtime || window.browser?.runtime;
+      const tabsApi = window.chrome?.tabs || window.browser?.tabs;
       if (runtimeApi?.getURL && tabsApi?.create) {
-        tabsApi.create({ url: runtimeApi.getURL('index.html') });
+        tabsApi.create({
+          url: runtimeApi.getURL('index.html'),
+          windowId: activeWindowId,
+        });
         return;
       }
     }
@@ -128,11 +200,13 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
   const [isSaved, setIsSaved] = useState(false);
   const [savedFolderPath, setSavedFolderPath] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [launchingTabs, setLaunchingTabs] = useState(false);
 
-  // Check for duplicate URL
+  // Check for duplicate URL across tree
   const existingBookmark = useMemo(() => {
     let found: BookmarkNode | null = null;
     const cleanCurrent = url.trim().toLowerCase();
+    if (!cleanCurrent) return null;
     const searchRecursive = (items: BookmarkNode[]) => {
       for (const item of items) {
         if (item.type === 'bookmark' && item.url?.toLowerCase() === cleanCurrent) {
@@ -152,11 +226,29 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     }
   }, [existingBookmark]);
 
+  // Selected folder details & bookmarks preview
+  const selectedFolderNode = useMemo(() => {
+    if (!targetFolderId) return null;
+    const node = findNodeById(tree, targetFolderId);
+    return node?.type === 'folder' ? node : null;
+  }, [tree, targetFolderId]);
+
+  const directFolderBookmarks = useMemo(
+    () => collectFolderBookmarks(selectedFolderNode, false),
+    [selectedFolderNode]
+  );
+
+  const selectedFolderBookmarks = useMemo(
+    () => collectFolderBookmarks(selectedFolderNode, includeSubfolders),
+    [selectedFolderNode, includeSubfolders]
+  );
+
   const handleSelectPreset = (idx: number) => {
     setSelectedPresetIdx(idx);
     const p = PRESET_PAGES[idx];
     setTitle(p.title);
     setUrl(p.url);
+    setActiveFavicon(p.favicon);
     setNote('');
     setIsSaved(false);
   };
@@ -170,7 +262,7 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     setCreatingFolderLoading(false);
 
     if (created) {
-      setTargetFolderId(created.id);
+      handleSelectTargetFolder(created.id);
       setIsCreatingFolder(false);
       setNewFolderName('');
     }
@@ -180,24 +272,31 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     e.preventDefault();
     if (!url.trim()) return;
 
+    const resolvedFolderId = targetFolderId || findDefaultWritableFolderId(tree);
+    if (!resolvedFolderId) return;
+
     setSubmitting(true);
-    let created: BookmarkNode | null = null;
+    let savedNode: BookmarkNode | null = null;
+
     if (existingBookmark) {
       await updateBookmarkNote(existingBookmark.id, note.trim());
-      created = existingBookmark;
+      if (existingBookmark.parentId !== resolvedFolderId) {
+        await moveNode(existingBookmark.id, resolvedFolderId);
+      }
+      savedNode = existingBookmark;
     } else {
-      created = await createBookmark(
-        targetFolderId,
+      savedNode = await createBookmark(
+        resolvedFolderId,
         title.trim() || url,
         url.trim(),
-        undefined,
+        activeFavicon,
         note.trim() || undefined
       );
     }
     setSubmitting(false);
 
-    if (created) {
-      const pathNodes = getNodePath(tree, targetFolderId);
+    if (savedNode) {
+      const pathNodes = getNodePath(tree, resolvedFolderId);
       const pathStr = pathNodes.map(n => n.title).join(' / ') || 'Bookmarks';
       setSavedFolderPath(pathStr);
       setIsSaved(true);
@@ -205,62 +304,115 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
   };
 
   const handleOpenDestinationFolder = () => {
-    setSelectedFolderId(targetFolderId);
+    if (targetFolderId) {
+      setSelectedFolderId(targetFolderId);
+    }
     setViewMode('manager');
-    if (onOpenFolder) onOpenFolder(targetFolderId);
+    if (onOpenFolder && targetFolderId) onOpenFolder(targetFolderId);
     if (onClose) onClose();
   };
 
-  const currentFavicon = getFaviconUrl(url, propFavicon);
+  const handleLaunchFolderTabs = async (options?: { incognito?: boolean; useSubfolders?: boolean }) => {
+    if (!targetFolderId) return;
+    setLaunchingTabs(true);
+    await openAllFolderTabs(targetFolderId, {
+      includeSubfolders: options?.useSubfolders ?? includeSubfolders,
+      incognito: options?.incognito,
+      windowId: options?.incognito ? undefined : activeWindowId,
+    });
+    setLaunchingTabs(false);
+  };
+
+  const currentFavicon = getFaviconUrl(url, activeFavicon || propFavicon);
+  const isLight = theme === 'light';
+  const existingInDifferentFolder =
+    Boolean(existingBookmark) && Boolean(targetFolderId) && existingBookmark?.parentId !== targetFolderId;
 
   return (
     <div
       id="current-page-popup-card"
       className={`w-full max-w-[380px] mx-auto rounded-2xl border ${
-        theme === 'light'
+        isLight
           ? 'border-slate-200 bg-white/95 shadow-xl shadow-slate-300/40 text-slate-800'
+          : isIncognito
+          ? 'border-violet-500/40 bg-[#121024]/95 shadow-2xl shadow-violet-950/50 text-slate-100'
           : 'border-slate-700/80 bg-slate-900/95 shadow-2xl shadow-blue-950/40 text-slate-100'
       } backdrop-blur-md p-4 select-none animate-in fade-in zoom-in-95 duration-150 transition-colors`}
     >
       {/* Extension Header */}
-      <div className={`flex items-center justify-between pb-3 border-b ${
-        theme === 'light' ? 'border-slate-200' : 'border-slate-800/80'
-      } mb-3`}>
-        <div className="flex items-center gap-2">
-          <div className={`w-7 h-7 rounded-lg ${
-            theme === 'light' ? 'bg-blue-50 border border-blue-200 text-blue-600' : 'bg-blue-600/20 border border-blue-500/40 text-blue-400'
-          } flex items-center justify-center`}>
-            <Bookmark className="w-4 h-4" />
+      <div
+        className={`flex items-center justify-between pb-3 border-b ${
+          isLight ? 'border-slate-200' : isIncognito ? 'border-violet-500/20' : 'border-slate-800/80'
+        } mb-3`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <div
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+              isIncognito
+                ? isLight
+                  ? 'bg-violet-50 border border-violet-200 text-violet-600'
+                  : 'bg-violet-500/20 border border-violet-500/40 text-violet-300'
+                : isLight
+                ? 'bg-blue-50 border border-blue-200 text-blue-600'
+                : 'bg-blue-600/20 border border-blue-500/40 text-blue-400'
+            }`}
+          >
+            {isIncognito ? <Shield className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
           </div>
-          <div>
-            <h2 className={`text-xs font-bold ${theme === 'light' ? 'text-slate-900' : 'text-white'} tracking-tight`}>Add Bookmark</h2>
-            <p className={`text-[10px] ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>Extension Quick Save</p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h2
+                className={`text-xs font-bold tracking-tight truncate ${
+                  isLight ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                Bookmark Extension
+              </h2>
+              {isIncognito && (
+                <span
+                  id="popup-incognito-indicator"
+                  className={`text-[10px] font-semibold tracking-tight ${
+                    isLight ? 'text-violet-700' : 'text-violet-300'
+                  }`}
+                >
+                  · Incognito
+                </span>
+              )}
+            </div>
+            <p className={`text-[10px] truncate ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              {isIncognito ? 'Private window active' : 'Quick save & folder launcher'}
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Quick Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
             className={`p-1 rounded transition-colors flex items-center justify-center ${
-              theme === 'light'
+              isLight
                 ? 'bg-amber-50 text-amber-600 hover:bg-amber-100 border border-amber-200'
                 : 'bg-slate-800 text-amber-400 hover:bg-slate-700 border border-slate-700'
             }`}
-            title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
             aria-label="Toggle theme"
           >
-            {theme === 'light' ? <Moon className="w-3.5 h-3.5 text-slate-700" /> : <Sun className="w-3.5 h-3.5 text-amber-400" />}
+            {isLight ? (
+              <Moon className="w-3.5 h-3.5 text-slate-700" />
+            ) : (
+              <Sun className="w-3.5 h-3.5 text-amber-400" />
+            )}
           </button>
 
           <button
+            id="popup-dashboard-btn"
             type="button"
             onClick={handleReturnToManager}
             className={`text-[11px] font-medium px-2 py-1 rounded transition-colors flex items-center gap-1 ${
-              theme === 'light'
+              isLight
                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80'
             }`}
             title="Open full bookmark manager dashboard"
           >
@@ -270,71 +422,340 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
         </div>
       </div>
 
-      {/* Simulator: Test Page Quick Switcher */}
-      <div className="mb-3 p-2 rounded-lg bg-slate-950/60 border border-slate-800/80 text-[11px]">
-        <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider block mb-1">
-          Simulate Current Browser Tab
-        </span>
-        <div className="flex flex-wrap gap-1">
-          {PRESET_PAGES.map((p, idx) => (
-            <button
-              key={p.url}
-              type="button"
-              onClick={() => handleSelectPreset(idx)}
-              className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
-                selectedPresetIdx === idx && !isSaved
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-800 text-slate-400 hover:text-white'
-              }`}
-            >
-              {p.title.split(' ')[0]}
-            </button>
-          ))}
-        </div>
+      {/* Mode Switcher: Save Current Tab vs Open Folder Tabs */}
+      <div
+        className={`grid grid-cols-2 gap-1 p-1 rounded-xl border mb-3 ${
+          isLight
+            ? 'bg-slate-100 border-slate-200'
+            : isIncognito
+            ? 'bg-slate-950/70 border-violet-500/20'
+            : 'bg-slate-950/70 border-slate-800'
+        }`}
+      >
+        <button
+          id="popup-tab-save"
+          type="button"
+          onClick={() => {
+            setActiveTab('save');
+            setIsSaved(false);
+          }}
+          className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all ${
+            activeTab === 'save'
+              ? isIncognito
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'bg-blue-600 text-white shadow-sm'
+              : isLight
+              ? 'text-slate-600 hover:text-slate-900'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Bookmark className="w-3.5 h-3.5" />
+          <span>Save Current Tab</span>
+        </button>
+        <button
+          id="popup-tab-open"
+          type="button"
+          onClick={() => setActiveTab('open')}
+          className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all ${
+            activeTab === 'open'
+              ? isIncognito
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'bg-blue-600 text-white shadow-sm'
+              : isLight
+              ? 'text-slate-600 hover:text-slate-900'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>Open Folder Tabs</span>
+        </button>
       </div>
 
-      {/* SUCCESS STATE */}
-      {isSaved ? (
+      {/* Simulator Toolbar (Only visible in web preview mode outside real browser extension) */}
+      {!hasExtensionTabsApi && (
+        <div
+          className={`mb-3 p-2 rounded-lg border text-[11px] ${
+            isLight
+              ? 'bg-slate-50 border-slate-200'
+              : 'bg-slate-950/60 border-slate-800/80'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <span
+              className={`text-[10px] font-semibold uppercase tracking-wider ${
+                isLight ? 'text-slate-500' : 'text-slate-400'
+              }`}
+            >
+              Simulate Browser Tab
+            </span>
+            <button
+              id="popup-sim-incognito-toggle"
+              type="button"
+              onClick={() => setSimulatedIncognito(!simulatedIncognito)}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                simulatedIncognito
+                  ? isLight
+                    ? 'bg-violet-600 text-white border-violet-600'
+                    : 'bg-violet-600/30 text-violet-200 border-violet-500/50'
+                  : isLight
+                  ? 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+              }`}
+              title="Toggle simulated Incognito / Private browsing mode"
+            >
+              <Shield className="w-3 h-3" />
+              <span>{simulatedIncognito ? 'Incognito On' : 'Incognito Off'}</span>
+            </button>
+          </div>
+          {activeTab === 'save' && (
+            <div className="flex flex-wrap gap-1">
+              {PRESET_PAGES.map((p, idx) => (
+                <button
+                  key={p.url}
+                  type="button"
+                  onClick={() => handleSelectPreset(idx)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
+                    selectedPresetIdx === idx && !isSaved
+                      ? 'bg-blue-600 text-white'
+                      : isLight
+                      ? 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      : 'bg-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {p.title.split(' ')[0]}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'open' ? (
+        /* OPEN ALL FOLDER TABS VIEW */
+        <div id="popup-open-folder-view" className="space-y-3">
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                className={`text-[11px] font-semibold ${
+                  isLight ? 'text-slate-700' : 'text-slate-300'
+                }`}
+              >
+                Choose Folder to Launch
+              </label>
+              <label
+                className={`flex items-center gap-1.5 text-[11px] cursor-pointer ${
+                  isLight ? 'text-slate-600' : 'text-slate-400'
+                }`}
+              >
+                <input
+                  id="popup-include-subfolders-checkbox"
+                  type="checkbox"
+                  checked={includeSubfolders}
+                  onChange={e => setIncludeSubfolders(e.target.checked)}
+                  className="rounded border-slate-400 text-blue-600 focus:ring-blue-500"
+                />
+                <span>Include subfolders</span>
+              </label>
+            </div>
+
+            <FolderSelector
+              tree={tree}
+              selectedFolderId={targetFolderId}
+              onSelectFolder={handleSelectTargetFolder}
+              allowRootLevel={false}
+              showSubfolderCount={includeSubfolders}
+            />
+          </div>
+
+          {/* Preview of tabs in selected folder */}
+          <div
+            className={`rounded-xl border p-2.5 ${
+              isLight
+                ? 'bg-slate-50 border-slate-200'
+                : 'bg-slate-950/70 border-slate-800'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span
+                className={`text-[11px] font-semibold flex items-center gap-1.5 truncate ${
+                  isLight ? 'text-slate-800' : 'text-slate-200'
+                }`}
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">{selectedFolderNode?.title || 'Select a folder'}</span>
+              </span>
+              <span
+                className={`text-[11px] tabular-nums shrink-0 ${
+                  isLight ? 'text-slate-500' : 'text-slate-400'
+                }`}
+              >
+                {selectedFolderBookmarks.length}{' '}
+                {selectedFolderBookmarks.length === 1 ? 'tab' : 'tabs'}
+              </span>
+            </div>
+
+            {selectedFolderBookmarks.length === 0 ? (
+              <p className="text-[11px] text-slate-400 italic py-2 text-center">
+                No bookmarks inside this folder{includeSubfolders ? ' tree' : ''}.
+              </p>
+            ) : (
+              <ul className="max-h-32 overflow-y-auto space-y-1 custom-scrollbar pr-1">
+                {selectedFolderBookmarks.map(bm => {
+                  const bmFav = getFaviconUrl(bm.url, bm.favicon);
+                  return (
+                    <li
+                      key={bm.id}
+                      className={`flex items-center gap-2 px-2 py-1 rounded-md text-[11px] ${
+                        isLight
+                          ? 'bg-white border border-slate-200/80 text-slate-700'
+                          : 'bg-slate-900/70 border border-slate-800/70 text-slate-300'
+                      }`}
+                    >
+                      {bmFav ? (
+                        <img
+                          src={bmFav}
+                          alt=""
+                          className="w-3.5 h-3.5 shrink-0 object-contain"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <Globe className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                      )}
+                      <span className="truncate flex-1 font-medium">{bm.title}</span>
+                      <span className="text-[10px] text-slate-400 truncate max-w-[110px]">
+                        {formatUrlPreview(bm.url)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {/* Launch Buttons */}
+          <div className="flex flex-col sm:flex-row items-stretch gap-2 pt-1">
+            <button
+              id="popup-launch-all-tabs-btn"
+              type="button"
+              disabled={launchingTabs || selectedFolderBookmarks.length === 0}
+              onClick={() => handleLaunchFolderTabs({ incognito: false })}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-white transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+                isIncognito
+                  ? 'bg-violet-600 hover:bg-violet-500 shadow-sm shadow-violet-900/30'
+                  : 'bg-blue-600 hover:bg-blue-500 shadow-sm shadow-blue-900/30'
+              }`}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>
+                {isIncognito
+                  ? `Open All in Incognito (${selectedFolderBookmarks.length})`
+                  : `Open All Tabs (${selectedFolderBookmarks.length})`}
+              </span>
+            </button>
+
+            {!isIncognito && (
+              <button
+                id="popup-launch-incognito-btn"
+                type="button"
+                disabled={launchingTabs || selectedFolderBookmarks.length === 0}
+                onClick={() => handleLaunchFolderTabs({ incognito: true })}
+                className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+                  isLight
+                    ? 'border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100'
+                    : 'border-violet-500/40 bg-violet-500/15 text-violet-300 hover:bg-violet-500/25'
+                }`}
+                title="Open all folder bookmarks inside a new Incognito / Private browser window"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>In Incognito</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : isSaved ? (
+        /* SUCCESS STATE */
         <div
           id="popup-success-banner"
-          className="py-4 px-3 rounded-xl bg-emerald-950/30 border border-emerald-500/40 text-center space-y-3 animate-in zoom-in-95 duration-150"
+          className={`py-4 px-3 rounded-xl border text-center space-y-3 animate-in zoom-in-95 duration-150 ${
+            isLight
+              ? 'bg-emerald-50 border-emerald-200 text-slate-800'
+              : 'bg-emerald-950/30 border-emerald-500/40 text-white'
+          }`}
         >
-          <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto">
+          <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-500 mx-auto">
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-xs font-semibold text-white">Bookmark Saved!</h3>
-            <p className="text-[11px] text-emerald-300/90 mt-1">
-              ✓ Bookmark added to <span className="font-semibold text-white">{savedFolderPath}</span>
+            <h3 className={`text-xs font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              Bookmark Saved!
+            </h3>
+            <p
+              className={`text-[11px] mt-1 ${
+                isLight ? 'text-emerald-700' : 'text-emerald-300/90'
+              }`}
+            >
+              ✓ Added to{' '}
+              <span className={`font-semibold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                {savedFolderPath}
+              </span>
             </p>
           </div>
 
-          <div className="flex items-center justify-center gap-2 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             <button
               id="popup-open-folder-btn"
               type="button"
               onClick={handleOpenDestinationFolder}
               className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm shadow-blue-900/30"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Open Folder</span>
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>View Folder</span>
             </button>
+            {directFolderBookmarks.length > 0 && (
+              <button
+                id="popup-success-open-tabs-btn"
+                type="button"
+                onClick={() => handleLaunchFolderTabs({ useSubfolders: false })}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 border ${
+                  isLight
+                    ? 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                    : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Open All ({directFolderBookmarks.length})</span>
+              </button>
+            )}
             <button
               id="popup-add-another-btn"
               type="button"
               onClick={() => setIsSaved(false)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                isLight
+                  ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+              }`}
             >
               Add Another
             </button>
           </div>
         </div>
       ) : (
-        /* FORM STATE */
+        /* SAVE CURRENT TAB FORM */
         <form onSubmit={handleSaveBookmark} className="space-y-3">
           {/* Current Page Card */}
-          <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2.5">
-            <div className="w-6 h-6 rounded bg-slate-800 flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">
+          <div
+            className={`p-2.5 rounded-xl border flex items-start gap-2.5 ${
+              isLight
+                ? 'bg-slate-50 border-slate-200'
+                : 'bg-slate-950/70 border-slate-800'
+            }`}
+          >
+            <div
+              className={`w-6 h-6 rounded flex items-center justify-center shrink-0 mt-0.5 overflow-hidden ${
+                isLight ? 'bg-white border border-slate-200' : 'bg-slate-800'
+              }`}
+            >
               {currentFavicon ? (
                 <img
                   src={currentFavicon}
@@ -353,7 +774,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder="Page Title"
-                className="w-full text-xs font-semibold text-white bg-transparent border-b border-transparent hover:border-slate-700 focus:border-blue-500 focus:outline-none transition-colors"
+                className={`w-full text-xs font-semibold bg-transparent border-b border-transparent focus:border-blue-500 focus:outline-none transition-colors ${
+                  isLight
+                    ? 'text-slate-900 hover:border-slate-300'
+                    : 'text-white hover:border-slate-700'
+                }`}
                 title="Click to edit title"
               />
               <input
@@ -362,7 +787,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
                 value={url}
                 onChange={e => setUrl(e.target.value)}
                 placeholder="Page URL"
-                className="w-full text-[11px] text-blue-400 truncate bg-transparent border-b border-transparent hover:border-slate-700 focus:border-blue-500 focus:outline-none transition-colors font-mono"
+                className={`w-full text-[11px] truncate bg-transparent border-b border-transparent focus:border-blue-500 focus:outline-none transition-colors font-mono ${
+                  isLight
+                    ? 'text-blue-600 hover:border-slate-300'
+                    : 'text-blue-400 hover:border-slate-700'
+                }`}
                 title="Click to edit URL"
               />
             </div>
@@ -370,20 +799,36 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
 
           {/* Duplicate Warning */}
           {existingBookmark && (
-            <div className="flex items-center gap-1.5 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
+            <div
+              className={`flex items-center gap-1.5 p-2 rounded-lg border text-[11px] ${
+                isLight
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+              }`}
+            >
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">This page is already in your bookmarks</span>
+              <span className="truncate">
+                {existingInDifferentFolder
+                  ? 'Already saved — saving will update & move to selected folder'
+                  : 'This page is already in your bookmarks'}
+              </span>
             </div>
           )}
 
           {/* Note Input */}
           <div>
-            <label className="text-[11px] font-semibold text-slate-300 mb-1 flex items-center justify-between">
+            <label
+              className={`text-[11px] font-semibold mb-1 flex items-center justify-between ${
+                isLight ? 'text-slate-700' : 'text-slate-300'
+              }`}
+            >
               <span className="flex items-center gap-1.5">
                 <FileText className="w-3 h-3 text-amber-400" />
                 <span>Note (optional)</span>
               </span>
-              <span className="text-[10px] text-slate-500 font-normal">Add personal context</span>
+              <span className={`text-[10px] font-normal ${isLight ? 'text-slate-500' : 'text-slate-500'}`}>
+                Personal context
+              </span>
             </label>
             <textarea
               id="popup-note-input"
@@ -392,7 +837,7 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
               onChange={e => setNote(e.target.value)}
               placeholder="e.g. Recommended docs for project research, check chapter 4..."
               className={`w-full px-2.5 py-1.5 text-xs rounded-lg border transition-colors resize-none ${
-                theme === 'light'
+                isLight
                   ? 'border-slate-300 bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-500'
                   : 'border-slate-700 bg-slate-950/80 text-white placeholder-slate-500 focus:border-blue-500'
               }`}
@@ -402,14 +847,22 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
           {/* Destination Folder Selector */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[11px] font-semibold text-slate-300">
+              <label
+                className={`text-[11px] font-semibold ${
+                  isLight ? 'text-slate-700' : 'text-slate-300'
+                }`}
+              >
                 Destination Folder
               </label>
               <button
                 id="popup-toggle-create-folder-btn"
                 type="button"
                 onClick={() => setIsCreatingFolder(!isCreatingFolder)}
-                className="text-[11px] font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors"
+                className={`text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                  isLight
+                    ? 'text-blue-600 hover:text-blue-700'
+                    : 'text-blue-400 hover:text-blue-300'
+                }`}
               >
                 <FolderPlus className="w-3 h-3" />
                 <span>{isCreatingFolder ? 'Cancel' : 'New Folder'}</span>
@@ -418,8 +871,18 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
 
             {/* Inline Folder Creation Form */}
             {isCreatingFolder && (
-              <div className="p-2 mb-2 rounded-lg bg-slate-950/80 border border-blue-500/40 space-y-2 animate-in fade-in duration-100">
-                <span className="text-[10px] text-slate-400 block font-medium">
+              <div
+                className={`p-2 mb-2 rounded-lg border space-y-2 animate-in fade-in duration-100 ${
+                  isLight
+                    ? 'bg-slate-50 border-blue-300'
+                    : 'bg-slate-950/80 border-blue-500/40'
+                }`}
+              >
+                <span
+                  className={`text-[10px] block font-medium ${
+                    isLight ? 'text-slate-600' : 'text-slate-400'
+                  }`}
+                >
                   Create new subfolder in selected folder:
                 </span>
                 <div className="flex gap-1.5">
@@ -429,7 +892,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
                     placeholder="Folder name (e.g. Hooks)"
                     value={newFolderName}
                     onChange={e => setNewFolderName(e.target.value)}
-                    className="flex-1 px-2 py-1 text-xs rounded bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className={`flex-1 px-2 py-1 text-xs rounded border focus:outline-none focus:border-blue-500 ${
+                      isLight
+                        ? 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
+                        : 'bg-slate-900 border-slate-700 text-white placeholder-slate-500'
+                    }`}
                     autoFocus
                   />
                   <button
@@ -448,31 +915,70 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
             <FolderSelector
               tree={tree}
               selectedFolderId={targetFolderId}
-              onSelectFolder={setTargetFolderId}
+              onSelectFolder={handleSelectTargetFolder}
+              allowRootLevel={tree.length === 0}
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
-            {onClose && (
-              <button
-                id="popup-cancel-btn"
-                type="button"
-                onClick={onClose}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
-              >
-                Cancel
-              </button>
-            )}
+          <div
+            className={`flex items-center justify-between gap-2 pt-2 border-t ${
+              isLight ? 'border-slate-200' : 'border-slate-800/80'
+            }`}
+          >
             <button
-              id="popup-submit-btn"
-              type="submit"
-              disabled={submitting || !url.trim()}
-              className="w-full sm:w-auto px-4 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition-colors shadow-sm shadow-blue-900/30 flex items-center justify-center gap-1.5"
+              id="popup-quick-open-folder-tabs-btn"
+              type="button"
+              disabled={launchingTabs || directFolderBookmarks.length === 0}
+              onClick={() => handleLaunchFolderTabs({ useSubfolders: false })}
+              className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors flex items-center gap-1.5 disabled:opacity-40 ${
+                isLight
+                  ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+              }`}
+              title={`Open all ${directFolderBookmarks.length} tabs in ${selectedFolderNode?.title || 'selected folder'}`}
             >
-              <Bookmark className="w-3.5 h-3.5" />
-              <span>{submitting ? 'Saving...' : existingBookmark ? 'Update Bookmark / Note' : 'Add Bookmark'}</span>
+              <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Open All ({directFolderBookmarks.length})</span>
             </button>
+
+            <div className="flex items-center gap-1.5">
+              {onClose && (
+                <button
+                  id="popup-cancel-btn"
+                  type="button"
+                  onClick={onClose}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                    isLight
+                      ? 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                      : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+                  }`}
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                id="popup-submit-btn"
+                type="submit"
+                disabled={submitting || !url.trim() || !targetFolderId}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg disabled:opacity-50 text-white transition-colors shadow-sm flex items-center justify-center gap-1.5 ${
+                  isIncognito
+                    ? 'bg-violet-600 hover:bg-violet-500 shadow-violet-900/30'
+                    : 'bg-blue-600 hover:bg-blue-500 shadow-blue-900/30'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>
+                  {submitting
+                    ? 'Saving...'
+                    : existingInDifferentFolder
+                    ? 'Move & Update'
+                    : existingBookmark
+                    ? 'Update Note'
+                    : 'Save to Folder'}
+                </span>
+              </button>
+            </div>
           </div>
         </form>
       )}

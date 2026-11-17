@@ -120,11 +120,16 @@ export function getAllFolders(
     if (excludeId && node.id === excludeId) continue;
 
     const currentPath = prefix ? `${prefix} / ${node.title}` : node.title;
+    const directBookmarks = (node.children || []).filter(c => c.type === 'bookmark' && !!c.url).length;
+    const { bookmarks: totalBookmarks } = countDescendants(node);
+
     result.push({
       id: node.id,
       title: node.title,
       path: currentPath,
       depth,
+      bookmarkCount: directBookmarks,
+      totalBookmarkCount: totalBookmarks,
     });
 
     if (node.children && node.children.length > 0) {
@@ -133,6 +138,66 @@ export function getAllFolders(
   }
 
   return result;
+}
+
+/**
+ * Collect bookmarks inside a folder (direct only, or including all nested subfolders)
+ */
+export function collectFolderBookmarks(
+  folder: BookmarkNode | null | undefined,
+  includeSubfolders = false
+): BookmarkNode[] {
+  if (!folder || folder.type !== 'folder' || !folder.children) return [];
+  const collected: BookmarkNode[] = [];
+
+  const traverse = (items: BookmarkNode[], recurse: boolean) => {
+    for (const item of items) {
+      if (item.type === 'bookmark' && item.url) {
+        collected.push(item);
+      } else if (recurse && item.type === 'folder' && item.children) {
+        traverse(item.children, true);
+      }
+    }
+  };
+
+  traverse(folder.children, includeSubfolders);
+  return collected;
+}
+
+/**
+ * Normalize bookmark URL for safe tab opening
+ */
+export function normalizeBookmarkUrl(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^(https?:|file:|about:|chrome:|edge:|moz-extension:|chrome-extension:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^javascript:/i.test(trimmed)) {
+    return null;
+  }
+  return `https://${trimmed}`;
+}
+
+/**
+ * Pick a valid writable default folder ID across Mock, Chrome, and Firefox trees
+ */
+export function findDefaultWritableFolderId(nodes: BookmarkNode[]): string | null {
+  const folders = getAllFolders(nodes);
+  if (folders.length === 0) return null;
+
+  // Prefer user-friendly common folders if available
+  const preferred = folders.find(
+    f =>
+      f.id === 'folder-react' ||
+      f.id === '1' ||
+      f.id === 'toolbar_____' ||
+      f.id === 'root-bookmarks'
+  );
+  if (preferred) return preferred.id;
+
+  return folders[0].id;
 }
 
 /**

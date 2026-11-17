@@ -13,6 +13,7 @@ import {
   Chrome,
   Sun,
   Moon,
+  Shield,
 } from 'lucide-react';
 import { BrowserTarget } from '../../types/bookmark';
 
@@ -30,6 +31,7 @@ export const BookmarkHeader: React.FC = () => {
     theme,
     setTheme,
     toggleTheme,
+    isIncognito,
   } = useBookmarks();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -45,28 +47,35 @@ export const BookmarkHeader: React.FC = () => {
           <Bookmark className="w-4 h-4 text-white fill-white/30" />
         </div>
         <div className="hidden sm:block">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xs font-bold text-white tracking-tight">
-              Bookmark Manager
-            </h1>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30 flex items-center gap-1">
-              <Layers className="w-2.5 h-2.5" />
-              Cross-Browser
-            </span>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xs font-bold text-white tracking-tight">
+                Bookmark Manager
+              </h1>
+              {isIncognito ? (
+                <span className="text-[10px] font-semibold text-violet-400 flex items-center gap-1">
+                  <Shield className="w-2.5 h-2.5" />
+                  Incognito
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30 flex items-center gap-1">
+                  <Layers className="w-2.5 h-2.5" />
+                  Cross-Browser
+                </span>
+              )}
+            </div>
+            <p className="text-[10px] text-slate-400">Firefox & Chrome Extension</p>
           </div>
-          <p className="text-[10px] text-slate-400">Firefox & Chrome Extension</p>
         </div>
-      </div>
 
-      {/* Global Search Bar */}
-      <div className="flex-1 max-w-lg mx-2">
-        <SearchBar />
-      </div>
+        {/* Global Search Bar */}
+        <div className="flex-1 max-w-lg mx-2">
+          <SearchBar />
+        </div>
 
-      {/* Action Buttons & View Toggles */}
-      <div className="flex items-center gap-2 shrink-0">
-        {/* View Toggle: Manager vs Popup Simulator */}
-        <div className="hidden lg:flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[11px]">
+        {/* Action Buttons & View Toggles */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* View Toggle: Manager vs Popup Simulator */}
+          <div className="hidden sm:flex items-center bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[11px]">
           <button
             id="view-mode-manager-btn"
             type="button"
@@ -187,8 +196,8 @@ export const BookmarkHeader: React.FC = () => {
                 </div>
               </div>
 
-              {/* View switch on mobile/tablet */}
-              <div className="pb-2 border-b border-slate-800 mb-2.5 lg:hidden">
+              {/* View switch on mobile */}
+              <div className="pb-2 border-b border-slate-800 mb-2.5 sm:hidden">
                 <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">
                   Active View
                 </span>

@@ -1,6 +1,11 @@
 import React from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
-import { getNodePath, formatUrlPreview, getFaviconUrl } from '../../utils/treeUtils';
+import {
+  getNodePath,
+  formatUrlPreview,
+  getFaviconUrl,
+  collectFolderBookmarks,
+} from '../../utils/treeUtils';
 import {
   X,
   Globe,
@@ -16,6 +21,8 @@ import {
   FileText,
   Save,
   Plus,
+  Layers,
+  Shield,
 } from 'lucide-react';
 
 export const BookmarkDetailsPanel: React.FC = () => {
@@ -24,13 +31,14 @@ export const BookmarkDetailsPanel: React.FC = () => {
     selectedNode,
     setSelectedNodeId,
     openBookmark,
+    openAllFolderTabs,
+    isIncognito,
     toggleFavorite,
     openMoveDialog,
     openRenameDialog,
     openDeleteDialog,
     openNoteDialog,
     updateBookmarkNote,
-    theme,
     addToast,
   } = useBookmarks();
 
@@ -51,6 +59,8 @@ export const BookmarkDetailsPanel: React.FC = () => {
   const breadcrumb = path.map(p => p.title).join(' / ');
   const faviconSrc = !isFolder ? getFaviconUrl(selectedNode.url, selectedNode.favicon) : undefined;
   const cleanUrl = !isFolder ? formatUrlPreview(selectedNode.url) : '';
+  const directFolderLinks = isFolder ? collectFolderBookmarks(selectedNode, false).length : 0;
+  const totalFolderLinks = isFolder ? collectFolderBookmarks(selectedNode, true).length : 0;
 
   const dateAddedStr = selectedNode.dateAdded
     ? new Date(selectedNode.dateAdded).toLocaleDateString(undefined, {
@@ -129,6 +139,57 @@ export const BookmarkDetailsPanel: React.FC = () => {
 
         {/* Action Buttons */}
         <div className="grid grid-cols-2 gap-2">
+          {isFolder && totalFolderLinks > 0 && (
+            <>
+              <button
+                id="details-open-all-tabs-btn"
+                type="button"
+                onClick={() =>
+                  openAllFolderTabs(selectedNode.id, {
+                    includeSubfolders: directFolderLinks === 0,
+                  })
+                }
+                className={`${
+                  !isIncognito ? 'col-span-1' : 'col-span-2'
+                } flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors shadow-sm shadow-blue-900/30`}
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  Open All ({directFolderLinks > 0 ? directFolderLinks : totalFolderLinks})
+                </span>
+              </button>
+              {!isIncognito && (
+                <button
+                  id="details-open-incognito-tabs-btn"
+                  type="button"
+                  onClick={() =>
+                    openAllFolderTabs(selectedNode.id, {
+                      includeSubfolders: directFolderLinks === 0,
+                      incognito: true,
+                    })
+                  }
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-violet-500/40 bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 font-medium transition-colors"
+                >
+                  <Shield className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Incognito</span>
+                </button>
+              )}
+              {totalFolderLinks > directFolderLinks && directFolderLinks > 0 && (
+                <button
+                  id="details-open-recursive-tabs-btn"
+                  type="button"
+                  onClick={() =>
+                    openAllFolderTabs(selectedNode.id, { includeSubfolders: true })
+                  }
+                  className="col-span-2 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 font-medium transition-colors"
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  <span>Open All + Subfolders ({totalFolderLinks} tabs)</span>
+                </button>
+              )}
+            </>
+          )}
+
           {!isFolder && (
             <>
               <button

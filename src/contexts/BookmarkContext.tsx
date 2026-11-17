@@ -10,7 +10,14 @@ import {
   BrowserTarget,
 } from '../types/bookmark';
 import { bookmarkService } from '../services/bookmarkService';
-import { findNodeById, searchTree, isDescendant } from '../utils/treeUtils';
+import {
+  findNodeById,
+  searchTree,
+  isDescendant,
+  collectFolderBookmarks,
+  normalizeBookmarkUrl,
+  findDefaultWritableFolderId,
+} from '../utils/treeUtils';
 
 interface BookmarkContextType {
   tree: BookmarkNode[];
@@ -45,6 +52,9 @@ interface BookmarkContextType {
   browserTarget: BrowserTarget;
   setBrowserTarget: (target: BrowserTarget) => void;
   resetToMockDefaults: () => void;
+  isIncognito: boolean;
+  simulatedIncognito: boolean;
+  setSimulatedIncognito: (val: boolean) => void;
 
   // CRUD Operations
   createBookmark: (parentId: string | null, title: string, url: string, favicon?: string, note?: string) => Promise<BookmarkNode | null>;
@@ -59,6 +69,15 @@ interface BookmarkContextType {
   moveNode: (id: string, destParentId: string | null, index?: number) => Promise<boolean>;
   toggleFavorite: (id: string) => Promise<void>;
   openBookmark: (url?: string, newTab?: boolean) => void;
+  openAllFolderTabs: (
+    folderId: string,
+    options?: {
+      includeSubfolders?: boolean;
+      incognito?: boolean;
+      newWindow?: boolean;
+      windowId?: number;
+    }
+  ) => Promise<number>;
 
   // Drag and Drop
   dragItem: DragItem | null;
@@ -133,6 +152,74 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [activeFilter, setActiveFilter] = useState<SidebarFilter>('all');
   const [viewMode, setViewMode] = useState<ExtensionViewMode>('manager');
   const [browserTarget, setBrowserTargetState] = useState<BrowserTarget>(bookmarkService.getActiveTarget());
+  const [extensionIncognito, setExtensionIncognito] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return Boolean(
+        window.chrome?.extension?.inIncognitoContext ||
+          window.browser?.extension?.inIncognitoContext
+      );
+    }
+    return false;
+  });
+  const [simulatedIncognito, setSimulatedIncognito] = useState<boolean>(false);
+  const isIncognito = extensionIncognito || simulatedIncognito;
+
+  // Detect Incognito / Private Window context accurately even in spanning mode
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+
+    const detectIncognito = async () => {
+      try {
+        if (
+          window.chrome?.extension?.inIncognitoContext ||
+          window.browser?.extension?.inIncognitoContext
+        ) {
+          if (!cancelled) setExtensionIncognito(true);
+          return;
+        }
+
+        const browserApi = window.browser;
+        if (browserApi?.tabs?.query) {
+          const tabs = await browserApi.tabs.query({ active: true, currentWindow: true });
+          if (!cancelled && tabs?.[0]?.incognito) {
+            setExtensionIncognito(true);
+            return;
+          }
+        }
+        if (browserApi?.windows?.getCurrent) {
+          const win = await browserApi.windows.getCurrent();
+          if (!cancelled && win?.incognito) {
+            setExtensionIncognito(true);
+            return;
+          }
+        }
+
+        const chromeApi = window.chrome;
+        if (chromeApi?.tabs?.query) {
+          chromeApi.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            if (!cancelled && !chromeApi.runtime?.lastError && tabs?.[0]?.incognito) {
+              setExtensionIncognito(true);
+            }
+          });
+        }
+        if (chromeApi?.windows?.getCurrent) {
+          chromeApi.windows.getCurrent((win) => {
+            if (!cancelled && !chromeApi.runtime?.lastError && win?.incognito) {
+              setExtensionIncognito(true);
+            }
+          });
+        }
+      } catch {
+        // Ignore outside extension context
+      }
+    };
+
+    detectIncognito();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Theme (Dark / Light)
   const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
@@ -228,6 +315,10 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       setLoading(true);
       const data = await bookmarkService.getBookmarkTree();
       setTree(data);
+      setSelectedFolderId(prev => {
+        if (prev && findNodeById(data, prev)) return prev;
+        return findDefaultWritableFolderId(data);
+      });
       setError(null);
     } catch (err: any) {
       setError(err.message || 'Failed to load bookmark tree');
@@ -557,22 +648,257 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
 
   const openBookmark = useCallback(
     (url?: string, newTab = true) => {
-      if (!url) return;
-      let targetUrl = url.startsWith('http://') || url.startsWith('https://') ? url : `https://${url}`;
-      
+      const targetUrl = normalizeBookmarkUrl(url);
+      if (!targetUrl) return;
+
       // Update visit count optimistically
       const node = tree.find(n => n.url === url);
       if (node) {
         bookmarkService.updateBookmark(node.id, { visitCount: (node.visitCount || 0) + 1 });
       }
 
+      const browserTabs = typeof window !== 'undefined' ? window.browser?.tabs : undefined;
+      const chromeTabs = typeof window !== 'undefined' ? window.chrome?.tabs : undefined;
+
       if (newTab) {
-        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        if (browserTabs?.create) {
+          const browserWindows = window.browser?.windows;
+          if (browserWindows?.getCurrent) {
+            browserWindows
+              .getCurrent()
+              .then(win => browserTabs.create({ url: targetUrl, windowId: win?.id }))
+              .catch(() => browserTabs.create({ url: targetUrl }));
+          } else {
+            browserTabs.create({ url: targetUrl });
+          }
+          return;
+        }
+        if (chromeTabs?.create) {
+          const chromeWindows = window.chrome?.windows;
+          if (chromeWindows?.getCurrent) {
+            chromeWindows.getCurrent(win => {
+              chromeTabs.create({ url: targetUrl, windowId: win?.id });
+            });
+          } else {
+            chromeTabs.create({ url: targetUrl });
+          }
+          return;
+        }
+
+        const anchor = document.createElement('a');
+        anchor.href = targetUrl;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
       } else {
         window.location.href = targetUrl;
       }
     },
     [tree]
+  );
+
+  const openAllFolderTabs = useCallback(
+    async (
+      folderId: string,
+      options?: {
+        includeSubfolders?: boolean;
+        incognito?: boolean;
+        newWindow?: boolean;
+        windowId?: number;
+      }
+    ): Promise<number> => {
+      const folder = findNodeById(tree, folderId);
+      if (!folder || folder.type !== 'folder') {
+        addToast('Folder not found', 'error');
+        return 0;
+      }
+
+      const bookmarks = collectFolderBookmarks(folder, Boolean(options?.includeSubfolders));
+      const validUrls = bookmarks
+        .map(b => normalizeBookmarkUrl(b.url))
+        .filter((u): u is string => Boolean(u));
+
+      if (validUrls.length === 0) {
+        addToast(`No openable bookmarks in "${folder.title}"`, 'info');
+        return 0;
+      }
+
+      const browserApi = typeof window !== 'undefined' ? window.browser : undefined;
+      const chromeApi = typeof window !== 'undefined' ? window.chrome : undefined;
+
+      // 1. Firefox WebExtension API
+      if (browserApi?.tabs?.create) {
+        try {
+          if (options?.incognito || options?.newWindow) {
+            if (!browserApi.windows?.create) {
+              addToast('Window API unavailable in this browser context', 'error');
+              return 0;
+            }
+            await browserApi.windows.create({
+              url: validUrls,
+              incognito: Boolean(options?.incognito),
+            });
+            addToast(
+              `Opened ${validUrls.length} tab${validUrls.length === 1 ? '' : 's'} from "${folder.title}" in ${
+                options?.incognito ? 'a Private window' : 'a new window'
+              }`,
+              'success'
+            );
+            return validUrls.length;
+          }
+
+          let targetWindowId = options?.windowId;
+          if (targetWindowId === undefined && browserApi.windows?.getCurrent) {
+            const currentWin = await browserApi.windows.getCurrent();
+            targetWindowId = currentWin?.id;
+          }
+
+          let openedCount = 0;
+          for (const tabUrl of validUrls) {
+            await browserApi.tabs.create({
+              url: tabUrl,
+              windowId: targetWindowId,
+              active: false,
+            });
+            openedCount++;
+          }
+
+          addToast(
+            `Opened ${openedCount} tab${openedCount === 1 ? '' : 's'} from "${folder.title}"${
+              isIncognito ? ' in Private window' : ''
+            }`,
+            'success'
+          );
+          return openedCount;
+        } catch (err: any) {
+          const msg = String(err?.message || err || '');
+          if (msg.toLowerCase().includes('private') || msg.toLowerCase().includes('incognito')) {
+            addToast(
+              'Private Window access is disabled. Enable "Run in Private Windows" for this extension in about:addons.',
+              'error'
+            );
+          } else {
+            addToast(msg || 'Failed to open folder tabs in Firefox', 'error');
+          }
+          return 0;
+        }
+      }
+
+      // 2. Chrome / Chromium Extension API
+      if (chromeApi?.tabs?.create) {
+        const getCurrentWin = (): Promise<{ id?: number; incognito?: boolean } | undefined> =>
+          new Promise((resolve) => {
+            if (!chromeApi.windows?.getCurrent) return resolve(undefined);
+            chromeApi.windows.getCurrent((win) => {
+              if (chromeApi.runtime?.lastError) return resolve(undefined);
+              resolve(win);
+            });
+          });
+
+        const createChromeWindow = (createData: { url: string | string[]; incognito?: boolean }) =>
+          new Promise<void>((resolve, reject) => {
+            if (!chromeApi.windows?.create) {
+              return reject(new Error('Window API unavailable'));
+            }
+            chromeApi.windows.create(createData, () => {
+              if (chromeApi.runtime?.lastError) {
+                return reject(new Error(chromeApi.runtime.lastError.message));
+              }
+              resolve();
+            });
+          });
+
+        const createChromeTab = (createData: { url: string; windowId?: number; active?: boolean }) =>
+          new Promise<void>((resolve, reject) => {
+            chromeApi.tabs.create(createData, () => {
+              if (chromeApi.runtime?.lastError) {
+                return reject(new Error(chromeApi.runtime.lastError.message));
+              }
+              resolve();
+            });
+          });
+
+        try {
+          if (options?.incognito || options?.newWindow) {
+            await createChromeWindow({
+              url: validUrls,
+              incognito: Boolean(options?.incognito),
+            });
+            addToast(
+              `Opened ${validUrls.length} tab${validUrls.length === 1 ? '' : 's'} from "${folder.title}" in ${
+                options?.incognito ? 'an Incognito window' : 'a new window'
+              }`,
+              'success'
+            );
+            return validUrls.length;
+          }
+
+          let targetWindowId = options?.windowId;
+          if (targetWindowId === undefined) {
+            const currentWin = await getCurrentWin();
+            targetWindowId = currentWin?.id;
+          }
+
+          let openedCount = 0;
+          for (const tabUrl of validUrls) {
+            await createChromeTab({
+              url: tabUrl,
+              windowId: targetWindowId,
+              active: false,
+            });
+            openedCount++;
+          }
+
+          addToast(
+            `Opened ${openedCount} tab${openedCount === 1 ? '' : 's'} from "${folder.title}"${
+              isIncognito ? ' in Incognito window' : ''
+            }`,
+            'success'
+          );
+          return openedCount;
+        } catch (err: any) {
+          const msg = String(err?.message || err || '');
+          if (msg.toLowerCase().includes('incognito') || msg.toLowerCase().includes('permission')) {
+            addToast(
+              'Incognito access is disabled. Enable "Allow in Incognito" for this extension in chrome://extensions.',
+              'error'
+            );
+          } else {
+            addToast(msg || 'Failed to open folder tabs in Chrome', 'error');
+          }
+          return 0;
+        }
+      }
+
+      // 3. Standalone Web / Simulator fallback
+      let openedCount = 0;
+      for (const tabUrl of validUrls) {
+        const anchor = document.createElement('a');
+        anchor.href = tabUrl;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        openedCount++;
+      }
+
+      if (options?.incognito) {
+        addToast(
+          `Launched ${openedCount} link${openedCount === 1 ? '' : 's'} from "${folder.title}". Opening a dedicated Incognito window requires the compiled browser extension.`,
+          'info'
+        );
+      } else {
+        addToast(
+          `Opened ${openedCount} link${openedCount === 1 ? '' : 's'} from "${folder.title}"`,
+          'success'
+        );
+      }
+      return openedCount;
+    },
+    [tree, isIncognito, addToast]
   );
 
   // Drag and drop handler
@@ -689,6 +1015,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       browserTarget,
       setBrowserTarget,
       resetToMockDefaults,
+      isIncognito,
+      simulatedIncognito,
+      setSimulatedIncognito,
       createBookmark,
       createFolder,
       renameNode,
@@ -696,6 +1025,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       moveNode,
       toggleFavorite,
       openBookmark,
+      openAllFolderTabs,
       dragItem,
       setDragItem,
       dropTarget,
@@ -755,6 +1085,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       browserTarget,
       setBrowserTarget,
       resetToMockDefaults,
+      isIncognito,
+      simulatedIncognito,
+      setSimulatedIncognito,
       createBookmark,
       createFolder,
       renameNode,
@@ -762,6 +1095,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       moveNode,
       toggleFavorite,
       openBookmark,
+      openAllFolderTabs,
       dragItem,
       dropTarget,
       handleDrop,

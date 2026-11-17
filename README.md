@@ -34,11 +34,15 @@ Supports recursive nested folders, multiple root-level directories, drag-and-dro
 - **Deep Hierarchical Organization**:
   - Infinite recursive folder nesting with collapsible tree branches.
   - Drag-and-drop support to move bookmarks and folders between subtrees or root directories.
-- **Quick-Add Toolbar Popup (`popup.html`)**:
-  - Click the toolbar icon on any webpage to immediately bookmark the current tab.
-  - Automatically captures the active tab title, URL, and favicon using the `tabs` API.
-  - Includes an inline folder creator and duplicate bookmark detection.
-  - "Open Dashboard" button directly launches the full-screen manager in a new tab.
+- **Quick-Add & Folder Launcher Popup (`popup.html`)**:
+  - Click the toolbar icon on any webpage to immediately bookmark the current tab to **any folder of choice** via a searchable folder picker (or create a new folder inline).
+  - Automatically captures the active tab title, URL, favicon, and optional personal note using the `tabs` API.
+  - Switch to the **Open Folder Tabs** view inside the popup (or click **Open All** in the footer) to launch every bookmark in a chosen folder at once, with an option to include nested subfolders.
+  - Supports **Incognito / Private Mode** out of the box (using `"incognito": "spanning"`), allowing you to save tabs from Incognito windows, open folder tabs inside your active Incognito window, or launch any folder directly into a new Incognito/Private window.
+  - "Dashboard" button launches the full-screen manager in the active window (including Incognito).
+- **One-Click "Open All Folder Tabs"**:
+  - Open all links in any folder from the extension popup, folder hover controls, right-click context menu, folder subheader, or the Details inspector panel.
+  - Choose between opening direct bookmarks, including nested subfolders, or launching the entire folder in a dedicated Incognito / Private window.
 - **Bookmark Notes & Annotations**:
   - Attach personal notes, tags, summaries, or reminders to each individual bookmark link.
   - Quick Note action button directly on each bookmark item row in the tree.
@@ -178,18 +182,22 @@ npm run build
 - Click the puzzle icon (🧩 Extensions) in the top-right Chrome toolbar.
 - Locate **Cross-Browser Bookmark Manager** and click the **Pin** icon to pin it to your toolbar.
 
-### 6. Test Features in Chrome
-1. **Quick-Add Popup**:
+### 6. Test Features in Chrome (Normal & Incognito)
+1. **Quick-Add & Open Folder Tabs Popup**:
    - Navigate to any website (e.g. `https://github.com` or `https://news.ycombinator.com`).
    - Click the extension icon in the toolbar.
-   - The popup will automatically read the current tab's title and URL.
-   - Select a destination folder, optionally create a new subfolder or root folder, and click **Save Bookmark**.
-2. **Full Manager Dashboard**:
-   - Click **"Open Dashboard"** in the popup header, or right-click the extension icon and select **Options** (or open `chrome-extension://<EXTENSION_ID>/index.html`).
+   - The popup will automatically read the current tab's title, URL, and favicon.
+   - Filter or pick any destination folder (or click **New Folder**), optionally attach a note, and click **Save to Folder**.
+   - Switch to **Open Folder Tabs** inside the popup to preview and open every bookmark inside any selected folder at once (optionally including subfolders or launching in a new Incognito window).
+2. **Enable Incognito Mode in Chrome**:
+   - Go to `chrome://extensions` and click **Details** on **Cross-Browser Bookmark Manager**.
+   - Scroll down and toggle **Allow in Incognito** to **ON**.
+   - Open a Chrome Incognito window (`Ctrl + Shift + N` / `Cmd + Shift + N`). The extension icon will appear in your Incognito toolbar with an **Incognito** indicator, letting you bookmark Incognito tabs and launch folder tabs directly inside your Incognito window.
+3. **Full Manager Dashboard**:
+   - Click **"Dashboard"** in the popup header, or right-click the extension icon and select **Options** (or open `chrome-extension://<EXTENSION_ID>/index.html`).
    - Test creating a new root folder by clicking the **+ Root** button in the sidebar.
-   - Drag and drop bookmarks between folders.
-   - Use the search bar to find bookmarks.
-3. **Verify with Native Chrome Bookmarks**:
+   - Drag and drop bookmarks between folders, use **Open All Tabs** on any folder, and search across titles, URLs, and notes.
+4. **Verify with Native Chrome Bookmarks**:
    - Press `Ctrl + Shift + O` (Windows/Linux) or `Cmd + Option + B` (macOS) to open Chrome's native Bookmark Manager.
    - Notice that changes created inside the extension are reflected directly in Chrome's native bookmarks!
 
@@ -236,17 +244,21 @@ npm run build
 - Click the Extensions puzzle piece icon (🧩) on the Firefox navigation bar.
 - Click the gear icon next to **Cross-Browser Bookmark Manager** and choose **Pin to Toolbar**.
 
-### 5. Test Features in Firefox
-1. **Quick-Add Active Tab**:
+### 5. Test Features in Firefox (Normal & Private Windows)
+1. **Quick-Add & Open Folder Tabs**:
    - Visit any site in Firefox (e.g. `https://developer.mozilla.org`).
    - Click the extension icon.
-   - The popup displays the current page title and URL.
-   - Save the bookmark into any folder.
-2. **Multiple Root Folders & Tree Management**:
-   - Click **"Open Dashboard"** from the popup.
-   - Add a root directory (e.g. *Firefox Workspaces*).
-   - Nest folders and move items using drag-and-drop.
-3. **Verify with Firefox Library**:
+   - The popup displays the current page title and URL—choose any folder (or create one inline) and click **Save to Folder**.
+   - Switch to **Open Folder Tabs** in the popup to launch all bookmarks from a selected folder in one click.
+2. **Enable Private Browsing Support in Firefox**:
+   - Open `about:addons` in Firefox and select **Extensions**.
+   - Click **Cross-Browser Bookmark Manager**.
+   - Next to **Run in Private Windows**, select **Allow**.
+   - Open a Private Window (`Ctrl + Shift + P` / `Cmd + Shift + P`). Clicking the toolbar icon inside the Private window lets you bookmark private tabs or open all folder tabs right inside your Private window.
+3. **Multiple Root Folders & Tree Management**:
+   - Click **"Dashboard"** from the popup.
+   - Add a root directory (e.g. *Firefox Workspaces*), launch all folder tabs via context menu or details panel, and move items using drag-and-drop.
+4. **Verify with Firefox Library**:
    - Press `Ctrl + Shift + O` (Windows/Linux) or `Cmd + Shift + O` (macOS) to open the Firefox Bookmark Library.
    - Your newly created bookmarks and folders will appear in Firefox's native bookmark tree.
 
