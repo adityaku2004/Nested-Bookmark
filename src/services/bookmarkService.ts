@@ -1,5 +1,5 @@
 import { BookmarkNode, BrowserTarget } from '../types/bookmark';
-import { BookmarkProvider } from './bookmarkProvider';
+import { BookmarkProvider, CreateFolderSecretOptions } from './bookmarkProvider';
 import { MockBookmarkAdapter } from './mockBookmarkAdapter';
 import { ChromeBookmarkAdapter } from './chromeBookmarkAdapter';
 import { FirefoxBookmarkAdapter } from './firefoxBookmarkAdapter';
@@ -52,8 +52,13 @@ class BookmarkService {
     return this.getProvider().getTree();
   }
 
-  async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
-    return this.getProvider().createFolder(parentId, title, index);
+  async createFolder(
+    parentId: string | null,
+    title: string,
+    index?: number,
+    secretOptions?: CreateFolderSecretOptions
+  ): Promise<BookmarkNode> {
+    return this.getProvider().createFolder(parentId, title, index, secretOptions);
   }
 
   async createBookmark(

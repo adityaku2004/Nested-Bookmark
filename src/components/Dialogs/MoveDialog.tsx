@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { FolderSelector } from '../FolderSelector/FolderSelector';
+import { findDefaultWritableFolderId, getLockingAncestor } from '../../utils/treeUtils';
 import { Folder, Bookmark, CornerUpRight, X } from 'lucide-react';
 
 export const MoveDialog: React.FC = () => {
@@ -9,22 +10,33 @@ export const MoveDialog: React.FC = () => {
     closeMoveDialog,
     tree,
     moveNode,
+    unlockedFolderIds,
+    openUnlockDialog,
   } = useBookmarks();
 
-  const [destinationFolderId, setDestinationFolderId] = useState<string>('root-bookmarks');
+  const [destinationFolderId, setDestinationFolderId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (nodeToMove) {
-      setDestinationFolderId(nodeToMove.parentId || 'root-bookmarks');
+      setDestinationFolderId(
+        nodeToMove.parentId ?? findDefaultWritableFolderId(tree, unlockedFolderIds)
+      );
     }
-  }, [nodeToMove]);
+  }, [nodeToMove, tree, unlockedFolderIds]);
 
   if (!nodeToMove) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!destinationFolderId) return;
+
+    if (destinationFolderId) {
+      const locking = getLockingAncestor(tree, destinationFolderId, unlockedFolderIds);
+      if (locking) {
+        openUnlockDialog(locking);
+        return;
+      }
+    }
 
     setSubmitting(true);
     const success = await moveNode(nodeToMove.id, destinationFolderId);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { SidebarFilter } from '../../types/bookmark';
-import { flattenBookmarks } from '../../utils/treeUtils';
+import { flattenBookmarks, isFolderLocked } from '../../utils/treeUtils';
 import {
   Bookmark,
   Star,
@@ -14,6 +14,8 @@ import {
   ChevronDown,
   Layers,
   Trash2,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
 
 export const BookmarkSidebar: React.FC = () => {
@@ -24,13 +26,15 @@ export const BookmarkSidebar: React.FC = () => {
     selectedFolderId,
     setSelectedFolderId,
     expandedFolderIds,
+    unlockedFolderIds,
     toggleFolder,
+    lockFolder,
     openCreateFolderDialog,
     openDeleteDialog,
     openContextMenu,
   } = useBookmarks();
 
-  const allBookmarks = flattenBookmarks(tree);
+  const allBookmarks = flattenBookmarks(tree, unlockedFolderIds);
   const favCount = allBookmarks.filter(b => b.favorite).length;
   const recentCount = allBookmarks.slice(0, 10).length;
 
@@ -65,9 +69,12 @@ export const BookmarkSidebar: React.FC = () => {
     if (folder.type !== 'folder') return null;
 
     const isRoot = depth === 0;
-    const isExpanded = expandedFolderIds.has(folder.id);
+    const isSecret = Boolean(folder.isSecret);
+    const isLocked = isFolderLocked(folder, unlockedFolderIds);
+    const isUnlockedSecret = isSecret && !isLocked;
+    const isExpanded = expandedFolderIds.has(folder.id) && !isLocked;
     const isSelected = selectedFolderId === folder.id && activeFilter === 'all';
-    const subfolders = folder.children?.filter((c: any) => c.type === 'folder') || [];
+    const subfolders = isLocked ? [] : folder.children?.filter((c: any) => c.type === 'folder') || [];
     const indentPadding = isRoot ? 8 : depth * 14 + 8;
 
     return (
@@ -83,15 +90,19 @@ export const BookmarkSidebar: React.FC = () => {
           className={`flex items-center justify-between pr-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer group select-none ${
             isRoot
               ? isSelected
-                ? 'bg-cyan-950/50 text-cyan-100 border border-cyan-500/50 shadow-sm shadow-cyan-950/40 mb-1'
+                ? isSecret
+                  ? 'bg-violet-950/60 text-violet-100 border border-violet-500/50 shadow-sm shadow-violet-950/40 mb-1'
+                  : 'bg-cyan-950/50 text-cyan-100 border border-cyan-500/50 shadow-sm shadow-cyan-950/40 mb-1'
                 : 'text-slate-300 hover:text-white bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/80 mb-1 font-semibold'
               : isSelected
-              ? 'bg-blue-600/20 text-white border border-blue-500/30 my-0.5'
+              ? isSecret
+                ? 'bg-violet-600/20 text-white border border-violet-500/30 my-0.5'
+                : 'bg-blue-600/20 text-white border border-blue-500/30 my-0.5'
               : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent my-0.5'
           }`}
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            {subfolders.length > 0 ? (
+            {!isLocked && subfolders.length > 0 ? (
               <span
                 onClick={e => {
                   e.stopPropagation();
@@ -109,7 +120,11 @@ export const BookmarkSidebar: React.FC = () => {
               <span className="w-4" />
             )}
 
-            {isRoot ? (
+            {isLocked ? (
+              <Lock className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+            ) : isUnlockedSecret ? (
+              <LockOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            ) : isRoot ? (
               isExpanded ? (
                 <FolderOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               ) : (
@@ -131,44 +146,62 @@ export const BookmarkSidebar: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {/* Quick hover actions for folders */}
-            <div className="hidden group-hover:flex items-center gap-0.5 mr-1">
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation();
-                  openCreateFolderDialog(folder.id);
-                }}
-                className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors"
-                title={`Add subfolder to ${folder.title}`}
-              >
-                <FolderPlus className="w-3 h-3" />
-              </button>
-              {isRoot && tree.length > 1 && (
+            {!isLocked && (
+              <div className="hidden group-hover:flex items-center gap-0.5 mr-1">
+                {isUnlockedSecret && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      lockFolder(folder.id);
+                    }}
+                    className="p-1 rounded text-emerald-400 hover:text-violet-300 hover:bg-slate-800 transition-colors"
+                    title={`Lock secret folder "${folder.title}"`}
+                  >
+                    <Lock className="w-3 h-3" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={e => {
                     e.stopPropagation();
-                    openDeleteDialog(folder);
+                    openCreateFolderDialog(folder.id);
                   }}
-                  className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
-                  title={`Delete root folder "${folder.title}"`}
+                  className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors"
+                  title={`Add subfolder to ${folder.title}`}
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <FolderPlus className="w-3 h-3" />
                 </button>
-              )}
-            </div>
+                {isRoot && tree.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      openDeleteDialog(folder);
+                    }}
+                    className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                    title={`Delete root folder "${folder.title}"`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            )}
 
-            {folder.children && (
-              <span className="text-[10px] text-slate-500 group-hover:text-slate-400 font-normal">
-                {folder.children.length}
-              </span>
+            {isLocked ? (
+              <span className="text-[10px] text-violet-400 font-medium">Locked</span>
+            ) : (
+              folder.children && (
+                <span className="text-[10px] text-slate-500 group-hover:text-slate-400 font-normal">
+                  {folder.children.length}
+                </span>
+              )
             )}
           </div>
         </div>
 
         {/* Nested Folders in Sidebar */}
-        {isExpanded && subfolders.length > 0 && (
+        {isExpanded && !isLocked && subfolders.length > 0 && (
           <div className="space-y-0.5 ml-1 border-l border-slate-800/60 pl-1 mb-1">
             {subfolders.map((sf: any) => renderFolderNav(sf, depth + 1))}
           </div>

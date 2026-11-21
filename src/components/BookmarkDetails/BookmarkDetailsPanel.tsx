@@ -5,6 +5,7 @@ import {
   formatUrlPreview,
   getFaviconUrl,
   collectFolderBookmarks,
+  getLockingAncestor,
 } from '../../utils/treeUtils';
 import {
   X,
@@ -23,6 +24,8 @@ import {
   Plus,
   Layers,
   Shield,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
 
 export const BookmarkDetailsPanel: React.FC = () => {
@@ -32,6 +35,9 @@ export const BookmarkDetailsPanel: React.FC = () => {
     setSelectedNodeId,
     openBookmark,
     openAllFolderTabs,
+    unlockedFolderIds,
+    openUnlockDialog,
+    lockFolder,
     isIncognito,
     toggleFavorite,
     openMoveDialog,
@@ -55,12 +61,19 @@ export const BookmarkDetailsPanel: React.FC = () => {
   if (!selectedNode) return null;
 
   const isFolder = selectedNode.type === 'folder';
+  const lockingAncestor = getLockingAncestor(tree, selectedNode.id, unlockedFolderIds);
   const path = getNodePath(tree, selectedNode.id);
   const breadcrumb = path.map(p => p.title).join(' / ');
   const faviconSrc = !isFolder ? getFaviconUrl(selectedNode.url, selectedNode.favicon) : undefined;
   const cleanUrl = !isFolder ? formatUrlPreview(selectedNode.url) : '';
-  const directFolderLinks = isFolder ? collectFolderBookmarks(selectedNode, false).length : 0;
-  const totalFolderLinks = isFolder ? collectFolderBookmarks(selectedNode, true).length : 0;
+  const directFolderLinks =
+    isFolder && !lockingAncestor
+      ? collectFolderBookmarks(selectedNode, false, unlockedFolderIds).length
+      : 0;
+  const totalFolderLinks =
+    isFolder && !lockingAncestor
+      ? collectFolderBookmarks(selectedNode, true, unlockedFolderIds).length
+      : 0;
 
   const dateAddedStr = selectedNode.dateAdded
     ? new Date(selectedNode.dateAdded).toLocaleDateString(undefined, {
@@ -89,6 +102,51 @@ export const BookmarkDetailsPanel: React.FC = () => {
     }
   };
 
+  if (lockingAncestor) {
+    return (
+      <aside
+        id="bookmark-details-panel"
+        className="w-80 border-l border-slate-800/80 bg-slate-950/90 flex flex-col shrink-0 h-[calc(100vh-3.5rem)] select-none text-xs text-slate-300 animate-in slide-in-from-right-4 duration-150"
+      >
+        <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
+          <span className="text-[11px] font-bold text-violet-400 uppercase tracking-wider flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Secret Folder</span>
+          </span>
+          <button
+            id="close-details-panel-btn"
+            type="button"
+            onClick={() => setSelectedNodeId(null)}
+            className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 p-5 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="text-sm font-semibold text-white">{lockingAncestor.title}</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              This secret folder is password-protected. Unlock it to view its bookmarks, subfolders, counts, and management actions.
+            </p>
+          </div>
+          <button
+            id="details-unlock-secret-folder-btn"
+            type="button"
+            onClick={() => openUnlockDialog(lockingAncestor)}
+            className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition-colors shadow-sm shadow-violet-950/40 flex items-center gap-1.5"
+          >
+            <LockOpen className="w-3.5 h-3.5" />
+            <span>Unlock Secret Folder</span>
+          </button>
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <aside
       id="bookmark-details-panel"
@@ -97,7 +155,7 @@ export const BookmarkDetailsPanel: React.FC = () => {
       {/* Panel Header */}
       <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-          {isFolder ? 'Folder Details' : 'Bookmark Details'}
+          {isFolder ? (selectedNode.isSecret ? 'Secret Folder Details' : 'Folder Details') : 'Bookmark Details'}
         </span>
         <button
           id="close-details-panel-btn"
@@ -115,7 +173,11 @@ export const BookmarkDetailsPanel: React.FC = () => {
         <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
           <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
             {isFolder ? (
-              <Folder className="w-4 h-4 text-amber-400" />
+              selectedNode.isSecret ? (
+                <LockOpen className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <Folder className="w-4 h-4 text-amber-400" />
+              )
             ) : faviconSrc ? (
               <img
                 src={faviconSrc}
@@ -131,6 +193,11 @@ export const BookmarkDetailsPanel: React.FC = () => {
             <h3 className="font-semibold text-white text-sm break-words">
               {selectedNode.title}
             </h3>
+            {isFolder && selectedNode.isSecret && (
+              <p className="text-[11px] text-emerald-400 mt-0.5 font-medium">
+                Secret Folder · Unlocked
+              </p>
+            )}
             {cleanUrl && (
               <p className="text-[11px] text-slate-400 truncate mt-0.5">{cleanUrl}</p>
             )}
@@ -139,6 +206,18 @@ export const BookmarkDetailsPanel: React.FC = () => {
 
         {/* Action Buttons */}
         <div className="grid grid-cols-2 gap-2">
+          {isFolder && selectedNode.isSecret && (
+            <button
+              id="details-lock-secret-folder-btn"
+              type="button"
+              onClick={() => lockFolder(selectedNode.id)}
+              className="col-span-2 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-violet-500/40 bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 font-semibold transition-colors"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Lock Secret Folder</span>
+            </button>
+          )}
+
           {isFolder && totalFolderLinks > 0 && (
             <>
               <button

@@ -53,6 +53,11 @@ Supports recursive nested folders, multiple root-level directories, drag-and-dro
   - Optional note field when saving links via the "Add Bookmark" dialog or the quick-save toolbar popup.
   - Instant full-text search through bookmark notes as well as titles, URLs, and folder paths.
   - Persistent across sessions in both standalone web and loaded extension modes.
+- **Secret Password-Protected Folders (Normal & Secret Folder Types)**:
+  - Choose between **Normal** and **Secret** folder types whenever creating a folder in the dashboard (`Create Folder` dialog) or inline in the extension popup.
+  - Creating a **Secret** folder requires setting a password (stored securely using salted SHA-256 hashes—never plaintext).
+  - Secret folders start locked on every session and hide all subfolders, bookmark links, notes, and item counts across the tree, sidebar quick views, search results, details inspector, and popup until unlocked with the correct password.
+  - One-click **Lock** / **Unlock** actions directly on folder rows, sidebar items, right-click context menu, subheader, details panel, and inline inside the extension popup.
 - **Theme & UI (Light & Dark Mode)**:
   - Full support for both **Dark Mode** and crisp **Light Mode** with high contrast and balanced typography.
   - Dedicated one-click Theme Toggle button (Sun / Moon) in the header navigation bar, extension popup header, and Settings dropdown.

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { EmptyState } from '../EmptyState/EmptyState';
-import { getFaviconUrl, formatUrlPreview } from '../../utils/treeUtils';
-import { Globe, Folder, ExternalLink, MoreVertical, Copy, Star, FileText } from 'lucide-react';
+import { getFaviconUrl, formatUrlPreview, isFolderLocked } from '../../utils/treeUtils';
+import { Globe, Folder, ExternalLink, MoreVertical, Copy, Star, FileText, Lock, LockOpen } from 'lucide-react';
 
 interface SearchResultsProps {
   onClose?: () => void;
@@ -12,6 +12,8 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
   const {
     searchQuery,
     searchResults,
+    unlockedFolderIds,
+    openUnlockDialog,
     openBookmark,
     openContextMenu,
     openNoteDialog,
@@ -56,6 +58,7 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
       <div className="space-y-1">
         {searchResults.map(({ node, path }) => {
           const isFolder = node.type === 'folder';
+          const isLocked = isFolder && isFolderLocked(node, unlockedFolderIds);
           const faviconSrc = !isFolder ? getFaviconUrl(node.url, node.favicon) : undefined;
           const cleanUrl = !isFolder ? formatUrlPreview(node.url) : '';
 
@@ -65,7 +68,9 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
               id={`search-result-${node.id}`}
               onClick={() => {
                 setSelectedNodeId(node.id);
-                if (!isFolder) {
+                if (isLocked) {
+                  openUnlockDialog(node);
+                } else if (!isFolder) {
                   openBookmark(node.url, false);
                 }
               }}
@@ -75,8 +80,14 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
               <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-3">
                 {/* Icon */}
                 <div className="w-5 h-5 rounded bg-slate-800/80 flex items-center justify-center shrink-0">
-                  {isFolder ? (
-                    <Folder className="w-3.5 h-3.5 text-amber-400" />
+                  {isLocked ? (
+                    <Lock className="w-3.5 h-3.5 text-violet-400" />
+                  ) : isFolder ? (
+                    node.isSecret ? (
+                      <LockOpen className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Folder className="w-3.5 h-3.5 text-amber-400" />
+                    )
                   ) : faviconSrc ? (
                     <img
                       src={faviconSrc}
@@ -95,6 +106,11 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                     <span className="text-xs font-semibold text-white truncate">
                       {highlightMatch(node.title, searchQuery)}
                     </span>
+                    {isLocked && (
+                      <span className="text-[10px] text-violet-400 font-medium shrink-0">
+                        Secret Folder (Locked)
+                      </span>
+                    )}
                     {cleanUrl && (
                       <span className="text-[11px] text-slate-500 truncate hidden sm:inline">
                         {highlightMatch(cleanUrl, searchQuery)}

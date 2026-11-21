@@ -1,4 +1,5 @@
 export type BookmarkNodeType = 'folder' | 'bookmark';
+export type FolderType = 'normal' | 'secret';
 
 export interface BookmarkNode {
   id: string;
@@ -14,6 +15,9 @@ export interface BookmarkNode {
   visitCount?: number;
   note?: string;
   noteModified?: number;
+  isSecret?: boolean;
+  passwordHash?: string;
+  passwordSalt?: string;
 }
 
 export type SidebarFilter = 'all' | 'favorites' | 'recent' | 'visited';
@@ -25,6 +29,7 @@ export interface FolderOption {
   depth: number;
   bookmarkCount?: number;
   totalBookmarkCount?: number;
+  isSecret?: boolean;
 }
 
 export interface ToastInfo {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { CurrentPageBookmarkPopup } from '../components/CurrentPagePopup/CurrentPageBookmarkPopup';
+import { UnlockFolderDialog } from '../components/Dialogs/UnlockFolderDialog';
 import { ToastContainer } from '../components/Toast/ToastContainer';
 import { useBookmarks } from '../contexts/BookmarkContext';
 
@@ -20,6 +21,7 @@ export const PopupPage: React.FC = () => {
       } flex items-center justify-center transition-colors duration-150`}
     >
       <CurrentPageBookmarkPopup />
+      <UnlockFolderDialog />
       <ToastContainer />
     </div>
   );

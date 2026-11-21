@@ -11,10 +11,16 @@ import { MoveDialog } from '../Dialogs/MoveDialog';
 import { ConfirmDeleteDialog } from '../Dialogs/ConfirmDeleteDialog';
 import { RenameDialog } from '../Dialogs/RenameDialog';
 import { NoteDialog } from '../Dialogs/NoteDialog';
+import { UnlockFolderDialog } from '../Dialogs/UnlockFolderDialog';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
 import { ToastContainer } from '../Toast/ToastContainer';
 import { CurrentPageBookmarkPopup } from '../CurrentPagePopup/CurrentPageBookmarkPopup';
-import { findNodeById, getNodePath, collectFolderBookmarks } from '../../utils/treeUtils';
+import {
+  findNodeById,
+  getNodePath,
+  collectFolderBookmarks,
+  getLockingAncestor,
+} from '../../utils/treeUtils';
 import {
   Folder,
   FolderPlus,
@@ -22,6 +28,8 @@ import {
   ChevronRight,
   Loader2,
   ExternalLink,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
 
 export const BookmarkManager: React.FC = () => {
@@ -31,6 +39,9 @@ export const BookmarkManager: React.FC = () => {
     searchQuery,
     selectedFolderId,
     selectedNodeId,
+    unlockedFolderIds,
+    openUnlockDialog,
+    lockFolder,
     setSelectedFolderId,
     openAddBookmarkDialog,
     openCreateFolderDialog,
@@ -43,13 +54,18 @@ export const BookmarkManager: React.FC = () => {
 
   // Find the currently active folder node to display as breadcrumb header
   const activeFolderNode = selectedFolderId ? findNodeById(tree, selectedFolderId) : null;
+  const activeFolderLocking = activeFolderNode
+    ? getLockingAncestor(tree, activeFolderNode.id, unlockedFolderIds)
+    : null;
   const path = selectedFolderId ? getNodePath(tree, selectedFolderId) : [];
-  const activeFolderDirectCount = activeFolderNode
-    ? collectFolderBookmarks(activeFolderNode, false).length
-    : 0;
-  const activeFolderTotalCount = activeFolderNode
-    ? collectFolderBookmarks(activeFolderNode, true).length
-    : 0;
+  const activeFolderDirectCount =
+    activeFolderNode && !activeFolderLocking
+      ? collectFolderBookmarks(activeFolderNode, false, unlockedFolderIds).length
+      : 0;
+  const activeFolderTotalCount =
+    activeFolderNode && !activeFolderLocking
+      ? collectFolderBookmarks(activeFolderNode, true, unlockedFolderIds).length
+      : 0;
 
   return (
     <div
@@ -120,8 +136,22 @@ export const BookmarkManager: React.FC = () => {
               {/* Folder Breadcrumb & Action Sub-header */}
               <div className="h-12 border-b border-slate-800/80 px-4 flex items-center justify-between shrink-0 bg-slate-950/40">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-5 h-5 rounded bg-blue-500/15 flex items-center justify-center text-blue-400 shrink-0">
-                    <Folder className="w-3.5 h-3.5" />
+                  <div
+                    className={`w-5 h-5 rounded flex items-center justify-center shrink-0 ${
+                      activeFolderLocking
+                        ? 'bg-violet-500/15 text-violet-400'
+                        : activeFolderNode?.isSecret
+                        ? 'bg-emerald-500/15 text-emerald-400'
+                        : 'bg-blue-500/15 text-blue-400'
+                    }`}
+                  >
+                    {activeFolderLocking ? (
+                      <Lock className="w-3.5 h-3.5" />
+                    ) : activeFolderNode?.isSecret ? (
+                      <LockOpen className="w-3.5 h-3.5" />
+                    ) : (
+                      <Folder className="w-3.5 h-3.5" />
+                    )}
                   </div>
 
                   {/* Breadcrumb Path */}
@@ -150,48 +180,75 @@ export const BookmarkManager: React.FC = () => {
 
                 {/* Subheader Quick Actions */}
                 <div className="flex items-center gap-2 shrink-0">
-                  {activeFolderNode && activeFolderTotalCount > 0 && (
+                  {activeFolderLocking ? (
                     <button
-                      id="subheader-open-all-tabs-btn"
+                      id="subheader-unlock-folder-btn"
                       type="button"
-                      onClick={() =>
-                        openAllFolderTabs(activeFolderNode.id, {
-                          includeSubfolders: activeFolderDirectCount === 0,
-                        })
-                      }
-                      className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-900 text-slate-200 border border-slate-700 hover:bg-slate-800 hover:text-white transition-colors"
-                      title={`Open all ${
-                        activeFolderDirectCount > 0
-                          ? activeFolderDirectCount
-                          : activeFolderTotalCount
-                      } tab(s) from "${activeFolderNode.title}"`}
+                      onClick={() => openUnlockDialog(activeFolderLocking)}
+                      className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md bg-violet-600/25 text-violet-200 border border-violet-500/40 hover:bg-violet-600/40 hover:text-white transition-colors"
                     >
-                      <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
-                      <span className="hidden sm:inline">
-                        Open All ({activeFolderDirectCount > 0 ? activeFolderDirectCount : activeFolderTotalCount})
-                      </span>
+                      <LockOpen className="w-3.5 h-3.5" />
+                      <span>Unlock Secret Folder</span>
                     </button>
+                  ) : (
+                    <>
+                      {activeFolderNode?.isSecret && (
+                        <button
+                          id="subheader-lock-folder-btn"
+                          type="button"
+                          onClick={() => lockFolder(activeFolderNode.id)}
+                          className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/30 hover:bg-violet-500/25 transition-colors"
+                          title={`Lock "${activeFolderNode.title}"`}
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Lock</span>
+                        </button>
+                      )}
+
+                      {activeFolderNode && activeFolderTotalCount > 0 && (
+                        <button
+                          id="subheader-open-all-tabs-btn"
+                          type="button"
+                          onClick={() =>
+                            openAllFolderTabs(activeFolderNode.id, {
+                              includeSubfolders: activeFolderDirectCount === 0,
+                            })
+                          }
+                          className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-900 text-slate-200 border border-slate-700 hover:bg-slate-800 hover:text-white transition-colors"
+                          title={`Open all ${
+                            activeFolderDirectCount > 0
+                              ? activeFolderDirectCount
+                              : activeFolderTotalCount
+                          } tab(s) from "${activeFolderNode.title}"`}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+                          <span className="hidden sm:inline">
+                            Open All ({activeFolderDirectCount > 0 ? activeFolderDirectCount : activeFolderTotalCount})
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        id="subheader-add-bookmark-btn"
+                        type="button"
+                        onClick={() => openAddBookmarkDialog(selectedFolderId)}
+                        className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600/30 hover:text-white transition-colors"
+                      >
+                        <BookmarkPlus className="w-3.5 h-3.5" />
+                        <span>Add to folder</span>
+                      </button>
+
+                      <button
+                        id="subheader-add-subfolder-btn"
+                        type="button"
+                        onClick={() => openCreateFolderDialog(selectedFolderId)}
+                        className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 hover:text-white transition-colors"
+                      >
+                        <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
+                        <span className="hidden sm:inline">New Subfolder</span>
+                      </button>
+                    </>
                   )}
-
-                  <button
-                    id="subheader-add-bookmark-btn"
-                    type="button"
-                    onClick={() => openAddBookmarkDialog(selectedFolderId)}
-                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600/30 hover:text-white transition-colors"
-                  >
-                    <BookmarkPlus className="w-3.5 h-3.5" />
-                    <span>Add to folder</span>
-                  </button>
-
-                  <button
-                    id="subheader-add-subfolder-btn"
-                    type="button"
-                    onClick={() => openCreateFolderDialog(selectedFolderId)}
-                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 hover:text-white transition-colors"
-                  >
-                    <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
-                    <span className="hidden sm:inline">New Subfolder</span>
-                  </button>
                 </div>
               </div>
 
@@ -223,6 +280,7 @@ export const BookmarkManager: React.FC = () => {
       <ConfirmDeleteDialog />
       <RenameDialog />
       <NoteDialog />
+      <UnlockFolderDialog />
 
       {/* Global Right Click Context Menu */}
       <ContextMenu />

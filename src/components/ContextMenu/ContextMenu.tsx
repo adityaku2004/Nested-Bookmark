@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
-import { collectFolderBookmarks } from '../../utils/treeUtils';
+import { collectFolderBookmarks, isFolderLocked } from '../../utils/treeUtils';
 import {
   ExternalLink,
   FolderPlus,
@@ -14,6 +14,8 @@ import {
   Layers,
   FileText,
   Shield,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
 
 export const ContextMenu: React.FC = () => {
@@ -28,6 +30,9 @@ export const ContextMenu: React.FC = () => {
     openNoteDialog,
     openBookmark,
     openAllFolderTabs,
+    unlockedFolderIds,
+    openUnlockDialog,
+    lockFolder,
     isIncognito,
     toggleFavorite,
     addToast,
@@ -54,14 +59,21 @@ export const ContextMenu: React.FC = () => {
 
   const { node, isBackground } = contextMenu;
   const isFolder = node?.type === 'folder';
-  const directFolderCount = isFolder && node ? collectFolderBookmarks(node, false).length : 0;
-  const totalFolderCount = isFolder && node ? collectFolderBookmarks(node, true).length : 0;
+  const isLocked = isFolder && node ? isFolderLocked(node, unlockedFolderIds) : false;
+  const directFolderCount =
+    isFolder && node && !isLocked
+      ? collectFolderBookmarks(node, false, unlockedFolderIds).length
+      : 0;
+  const totalFolderCount =
+    isFolder && node && !isLocked
+      ? collectFolderBookmarks(node, true, unlockedFolderIds).length
+      : 0;
 
   // Calculate position constrained within viewport
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
   const menuWidth = 205;
-  const menuHeight = isFolder ? 320 : 280;
+  const menuHeight = isLocked ? 90 : isFolder ? 340 : 280;
 
   const left = Math.min(contextMenu.x, viewportWidth - menuWidth - 10);
   const top = Math.min(contextMenu.y, viewportHeight - menuHeight - 10);
@@ -79,7 +91,7 @@ export const ContextMenu: React.FC = () => {
       ref={menuRef}
       id="bookmark-context-menu"
       style={{ left: `${left}px`, top: `${top}px` }}
-      className="fixed z-50 w-48 rounded-xl border border-slate-700/80 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl shadow-black/80 text-slate-200 text-xs animate-in fade-in zoom-in-95 duration-100 select-none"
+      className="fixed z-50 w-52 rounded-xl border border-slate-700/80 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl shadow-black/80 text-slate-200 text-xs animate-in fade-in zoom-in-95 duration-100 select-none"
     >
       {/* Background or Empty Area Menu */}
       {isBackground && (
@@ -105,12 +117,56 @@ export const ContextMenu: React.FC = () => {
         </>
       )}
 
-      {/* Folder Context Menu */}
-      {!isBackground && node && isFolder && (
+      {/* Locked Secret Folder Context Menu (no counts or mutations revealed until unlocked) */}
+      {!isBackground && node && isFolder && isLocked && (
         <>
-          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate">
-            📁 {node.title}
+          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-violet-300 truncate flex items-center gap-1.5">
+            <Lock className="w-3 h-3 shrink-0" />
+            <span className="truncate">{node.title}</span>
           </div>
+          <button
+            id="ctx-folder-unlock"
+            type="button"
+            onClick={() => {
+              openUnlockDialog(node);
+              closeContextMenu();
+            }}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-600/20 text-violet-300 hover:text-violet-200 transition-colors text-left font-medium"
+          >
+            <LockOpen className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+            <span>Unlock Secret Folder</span>
+          </button>
+        </>
+      )}
+
+      {/* Unlocked / Normal Folder Context Menu */}
+      {!isBackground && node && isFolder && !isLocked && (
+        <>
+          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate flex items-center gap-1.5">
+            {node.isSecret ? (
+              <LockOpen className="w-3 h-3 text-emerald-400 shrink-0" />
+            ) : (
+              <span>📁</span>
+            )}
+            <span className="truncate">{node.title}</span>
+          </div>
+          {node.isSecret && (
+            <>
+              <button
+                id="ctx-folder-lock"
+                type="button"
+                onClick={() => {
+                  lockFolder(node.id);
+                  closeContextMenu();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-600/20 text-violet-300 hover:text-violet-200 transition-colors text-left font-medium"
+              >
+                <Lock className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                <span>Lock Secret Folder</span>
+              </button>
+              <div className="h-px bg-slate-800 my-1" />
+            </>
+          )}
           {directFolderCount > 0 && (
             <button
               id="ctx-folder-open-all"

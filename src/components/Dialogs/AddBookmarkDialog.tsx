@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { FolderSelector } from '../FolderSelector/FolderSelector';
+import { findDefaultWritableFolderId, getLockingAncestor } from '../../utils/treeUtils';
 import { Bookmark, Globe, X } from 'lucide-react';
 
 export const AddBookmarkDialog: React.FC = () => {
@@ -10,12 +11,14 @@ export const AddBookmarkDialog: React.FC = () => {
     tree,
     addBookmarkParentId,
     createBookmark,
+    unlockedFolderIds,
+    openUnlockDialog,
   } = useBookmarks();
 
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [note, setNote] = useState('');
-  const [selectedFolderId, setSelectedFolderId] = useState<string>('root-bookmarks');
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -23,9 +26,11 @@ export const AddBookmarkDialog: React.FC = () => {
       setTitle('');
       setUrl('');
       setNote('');
-      setSelectedFolderId(addBookmarkParentId || 'root-bookmarks');
+      setSelectedFolderId(
+        addBookmarkParentId || findDefaultWritableFolderId(tree, unlockedFolderIds)
+      );
     }
-  }, [isAddBookmarkOpen, addBookmarkParentId]);
+  }, [isAddBookmarkOpen, addBookmarkParentId, tree, unlockedFolderIds]);
 
   if (!isAddBookmarkOpen) return null;
 
@@ -36,6 +41,14 @@ export const AddBookmarkDialog: React.FC = () => {
     let finalUrl = url.trim();
     if (!/^https?:\/\//i.test(finalUrl)) {
       finalUrl = 'https://' + finalUrl;
+    }
+
+    if (selectedFolderId) {
+      const locking = getLockingAncestor(tree, selectedFolderId, unlockedFolderIds);
+      if (locking) {
+        openUnlockDialog(locking);
+        return;
+      }
     }
 
     const finalTitle = title.trim() || finalUrl;
@@ -143,6 +156,7 @@ export const AddBookmarkDialog: React.FC = () => {
               tree={tree}
               selectedFolderId={selectedFolderId}
               onSelectFolder={setSelectedFolderId}
+              allowRootLevel={tree.length === 0}
             />
           </div>
 

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookmarkNode } from '../../types/bookmark';
 import { getAllFolders } from '../../utils/treeUtils';
 import { useBookmarks } from '../../contexts/BookmarkContext';
-import { Folder, ChevronRight, Check, Layers, Search, X } from 'lucide-react';
+import { Folder, ChevronRight, Check, Layers, Search, X, Lock, LockOpen } from 'lucide-react';
 
 interface FolderSelectorProps {
   tree: BookmarkNode[];
@@ -23,12 +23,12 @@ export const FolderSelector: React.FC<FolderSelectorProps> = ({
   searchable = true,
   showSubfolderCount = false,
 }) => {
-  const { theme } = useBookmarks();
+  const { theme, unlockedFolderIds } = useBookmarks();
   const [filterQuery, setFilterQuery] = useState('');
 
   const folders = useMemo(() => {
-    return getAllFolders(tree, excludeNodeId);
-  }, [tree, excludeNodeId]);
+    return getAllFolders(tree, excludeNodeId, '', 0, unlockedFolderIds);
+  }, [tree, excludeNodeId, unlockedFolderIds]);
 
   const trimmedQuery = filterQuery.trim().toLowerCase();
   const filteredFolders = useMemo(() => {
@@ -142,6 +142,8 @@ export const FolderSelector: React.FC<FolderSelectorProps> = ({
             const linkCount = showSubfolderCount
               ? folder.totalBookmarkCount ?? 0
               : folder.bookmarkCount ?? 0;
+            const isLockedSecret = Boolean(folder.isSecret && !unlockedFolderIds.has(folder.id));
+            const isUnlockedSecret = Boolean(folder.isSecret && unlockedFolderIds.has(folder.id));
 
             return (
               <button
@@ -152,7 +154,11 @@ export const FolderSelector: React.FC<FolderSelectorProps> = ({
                 style={{ paddingLeft: `${indentPadding}px` }}
                 className={`w-full group flex items-center justify-between pr-2.5 py-1.5 rounded-md text-xs font-medium transition-all text-left ${
                   isSelected
-                    ? theme === 'light'
+                    ? isLockedSecret || isUnlockedSecret
+                      ? theme === 'light'
+                        ? 'bg-violet-50 text-violet-700 border border-violet-300'
+                        : 'bg-violet-600/20 text-violet-300 border border-violet-500/40'
+                      : theme === 'light'
                       ? 'bg-blue-50 text-blue-700 border border-blue-300'
                       : 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
                     : theme === 'light'
@@ -164,13 +170,19 @@ export const FolderSelector: React.FC<FolderSelectorProps> = ({
                   {!trimmedQuery && folder.depth > 0 ? (
                     <ChevronRight className="w-3 h-3 text-slate-500 shrink-0" />
                   ) : null}
-                  <Folder
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isSelected
-                        ? 'text-blue-500'
-                        : 'text-slate-400 group-hover:text-blue-500'
-                    }`}
-                  />
+                  {isLockedSecret ? (
+                    <Lock className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                  ) : isUnlockedSecret ? (
+                    <LockOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  ) : (
+                    <Folder
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isSelected
+                          ? 'text-blue-500'
+                          : 'text-slate-400 group-hover:text-blue-500'
+                      }`}
+                    />
+                  )}
                   <span className="truncate">
                     {trimmedQuery ? folder.path : folder.title}
                   </span>
@@ -179,13 +191,21 @@ export const FolderSelector: React.FC<FolderSelectorProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <span
                     className={`text-[10px] tabular-nums ${
-                      theme === 'light' ? 'text-slate-400' : 'text-slate-500'
+                      isLockedSecret
+                        ? 'text-violet-400 font-medium'
+                        : theme === 'light'
+                        ? 'text-slate-400'
+                        : 'text-slate-500'
                     }`}
                   >
-                    {linkCount} {linkCount === 1 ? 'tab' : 'tabs'}
+                    {isLockedSecret ? 'Locked' : `${linkCount} ${linkCount === 1 ? 'tab' : 'tabs'}`}
                   </span>
                   {isSelected && (
-                    <Check className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                    <Check
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isLockedSecret || isUnlockedSecret ? 'text-violet-500' : 'text-blue-500'
+                      }`}
+                    />
                   )}
                 </div>
               </button>

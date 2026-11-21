@@ -104,13 +104,45 @@ export function countDescendants(node: BookmarkNode): { bookmarks: number; folde
 }
 
 /**
- * Flatten all folder options into a list with hierarchy depth and full path string
+ * Determine whether a folder node is a currently-locked secret folder
+ */
+export function isFolderLocked(
+  node: BookmarkNode | null | undefined,
+  unlockedFolderIds?: Set<string>
+): boolean {
+  if (!node || node.type !== 'folder' || !node.isSecret) return false;
+  if (!unlockedFolderIds) return true;
+  return !unlockedFolderIds.has(node.id);
+}
+
+/**
+ * Find the first locked secret folder along the path to nodeId (inclusive).
+ * Returns null if the node and all of its ancestors are accessible.
+ */
+export function getLockingAncestor(
+  nodes: BookmarkNode[],
+  nodeId: string,
+  unlockedFolderIds: Set<string>
+): BookmarkNode | null {
+  const path = getNodePath(nodes, nodeId);
+  for (const item of path) {
+    if (isFolderLocked(item, unlockedFolderIds)) {
+      return item;
+    }
+  }
+  return null;
+}
+
+/**
+ * Flatten all folder options into a list with hierarchy depth and full path string.
+ * When unlockedFolderIds is supplied, locked secret folders hide their counts and subfolders.
  */
 export function getAllFolders(
   nodes: BookmarkNode[],
   excludeId?: string,
   prefix = '',
-  depth = 0
+  depth = 0,
+  unlockedFolderIds?: Set<string>
 ): FolderOption[] {
   const result: FolderOption[] = [];
 
@@ -120,8 +152,11 @@ export function getAllFolders(
     if (excludeId && node.id === excludeId) continue;
 
     const currentPath = prefix ? `${prefix} / ${node.title}` : node.title;
-    const directBookmarks = (node.children || []).filter(c => c.type === 'bookmark' && !!c.url).length;
-    const { bookmarks: totalBookmarks } = countDescendants(node);
+    const locked = Boolean(unlockedFolderIds && isFolderLocked(node, unlockedFolderIds));
+    const directBookmarks = locked
+      ? 0
+      : (node.children || []).filter(c => c.type === 'bookmark' && !!c.url).length;
+    const totalBookmarks = locked ? 0 : countDescendants(node).bookmarks;
 
     result.push({
       id: node.id,
@@ -130,10 +165,13 @@ export function getAllFolders(
       depth,
       bookmarkCount: directBookmarks,
       totalBookmarkCount: totalBookmarks,
+      isSecret: Boolean(node.isSecret),
     });
 
-    if (node.children && node.children.length > 0) {
-      result.push(...getAllFolders(node.children, excludeId, currentPath, depth + 1));
+    if (!locked && node.children && node.children.length > 0) {
+      result.push(
+        ...getAllFolders(node.children, excludeId, currentPath, depth + 1, unlockedFolderIds)
+      );
     }
   }
 
@@ -141,13 +179,17 @@ export function getAllFolders(
 }
 
 /**
- * Collect bookmarks inside a folder (direct only, or including all nested subfolders)
+ * Collect bookmarks inside a folder (direct only, or including all nested subfolders).
+ * Skips locked secret folders whenever unlockedFolderIds is provided.
  */
 export function collectFolderBookmarks(
   folder: BookmarkNode | null | undefined,
-  includeSubfolders = false
+  includeSubfolders = false,
+  unlockedFolderIds?: Set<string>
 ): BookmarkNode[] {
   if (!folder || folder.type !== 'folder' || !folder.children) return [];
+  if (unlockedFolderIds && isFolderLocked(folder, unlockedFolderIds)) return [];
+
   const collected: BookmarkNode[] = [];
 
   const traverse = (items: BookmarkNode[], recurse: boolean) => {
@@ -155,6 +197,9 @@ export function collectFolderBookmarks(
       if (item.type === 'bookmark' && item.url) {
         collected.push(item);
       } else if (recurse && item.type === 'folder' && item.children) {
+        if (unlockedFolderIds && isFolderLocked(item, unlockedFolderIds)) {
+          continue;
+        }
         traverse(item.children, true);
       }
     }
@@ -181,14 +226,22 @@ export function normalizeBookmarkUrl(url?: string): string | null {
 }
 
 /**
- * Pick a valid writable default folder ID across Mock, Chrome, and Firefox trees
+ * Pick a valid writable default folder ID across Mock, Chrome, and Firefox trees.
+ * Prefers unlocked normal folders.
  */
-export function findDefaultWritableFolderId(nodes: BookmarkNode[]): string | null {
-  const folders = getAllFolders(nodes);
+export function findDefaultWritableFolderId(
+  nodes: BookmarkNode[],
+  unlockedFolderIds?: Set<string>
+): string | null {
+  const folders = getAllFolders(nodes, undefined, '', 0, unlockedFolderIds);
   if (folders.length === 0) return null;
 
-  // Prefer user-friendly common folders if available
-  const preferred = folders.find(
+  const accessible = unlockedFolderIds
+    ? folders.filter(f => !f.isSecret || unlockedFolderIds.has(f.id))
+    : folders.filter(f => !f.isSecret);
+  const pool = accessible.length > 0 ? accessible : folders;
+
+  const preferred = pool.find(
     f =>
       f.id === 'folder-react' ||
       f.id === '1' ||
@@ -197,21 +250,28 @@ export function findDefaultWritableFolderId(nodes: BookmarkNode[]): string | nul
   );
   if (preferred) return preferred.id;
 
-  return folders[0].id;
+  return pool[0].id;
 }
 
 /**
- * Flatten all bookmarks into a single array
+ * Flatten all visible bookmarks into a single array (skips locked secret folders when unlockedFolderIds provided)
  */
-export function flattenBookmarks(nodes: BookmarkNode[]): BookmarkNode[] {
+export function flattenBookmarks(
+  nodes: BookmarkNode[],
+  unlockedFolderIds?: Set<string>
+): BookmarkNode[] {
   const list: BookmarkNode[] = [];
   function collect(items: BookmarkNode[]) {
     for (const item of items) {
       if (item.type === 'bookmark') {
         list.push(item);
-      }
-      if (item.children) {
-        collect(item.children);
+      } else if (item.type === 'folder') {
+        if (unlockedFolderIds && isFolderLocked(item, unlockedFolderIds)) {
+          continue;
+        }
+        if (item.children) {
+          collect(item.children);
+        }
       }
     }
   }
@@ -220,9 +280,14 @@ export function flattenBookmarks(nodes: BookmarkNode[]): BookmarkNode[] {
 }
 
 /**
- * Search the tree recursively by query (matching title, URL, or parent folder title)
+ * Search the tree recursively by query (matching title, URL, note, or parent folder title).
+ * Never searches inside locked secret folders when unlockedFolderIds is provided.
  */
-export function searchTree(nodes: BookmarkNode[], query: string): { node: BookmarkNode; path: string }[] {
+export function searchTree(
+  nodes: BookmarkNode[],
+  query: string,
+  unlockedFolderIds?: Set<string>
+): { node: BookmarkNode; path: string }[] {
   const cleanQuery = query.trim().toLowerCase();
   if (!cleanQuery) return [];
 
@@ -231,20 +296,26 @@ export function searchTree(nodes: BookmarkNode[], query: string): { node: Bookma
   function traverse(items: BookmarkNode[], parentPath: string) {
     for (const item of items) {
       const currentPath = parentPath ? `${parentPath} / ${item.title}` : item.title;
-      
       const titleMatch = item.title.toLowerCase().includes(cleanQuery);
-      const urlMatch = item.url ? item.url.toLowerCase().includes(cleanQuery) : false;
-      const pathMatch = parentPath.toLowerCase().includes(cleanQuery);
-      const noteMatch = item.note ? item.note.toLowerCase().includes(cleanQuery) : false;
 
-      if (item.type === 'bookmark' && (titleMatch || urlMatch || pathMatch || noteMatch)) {
-        results.push({ node: item, path: parentPath || 'Bookmarks' });
-      } else if (item.type === 'folder' && titleMatch) {
-        results.push({ node: item, path: parentPath || 'Bookmarks' });
-      }
+      if (item.type === 'folder') {
+        if (titleMatch) {
+          results.push({ node: item, path: parentPath || 'Bookmarks' });
+        }
+        if (unlockedFolderIds && isFolderLocked(item, unlockedFolderIds)) {
+          continue;
+        }
+        if (item.children && item.children.length > 0) {
+          traverse(item.children, currentPath);
+        }
+      } else if (item.type === 'bookmark') {
+        const urlMatch = item.url ? item.url.toLowerCase().includes(cleanQuery) : false;
+        const pathMatch = parentPath.toLowerCase().includes(cleanQuery);
+        const noteMatch = item.note ? item.note.toLowerCase().includes(cleanQuery) : false;
 
-      if (item.children && item.children.length > 0) {
-        traverse(item.children, currentPath);
+        if (titleMatch || urlMatch || pathMatch || noteMatch) {
+          results.push({ node: item, path: parentPath || 'Bookmarks' });
+        }
       }
     }
   }

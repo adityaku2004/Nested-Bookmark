@@ -4,7 +4,7 @@ import { BookmarkFolder } from './BookmarkFolder';
 import { BookmarkItem } from './BookmarkItem';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { EmptyState } from '../EmptyState/EmptyState';
-import { flattenBookmarks } from '../../utils/treeUtils';
+import { flattenBookmarks, isFolderLocked } from '../../utils/treeUtils';
 
 interface BookmarkTreeProps {
   nodes: BookmarkNode[];
@@ -14,12 +14,13 @@ export const BookmarkTree: React.FC<BookmarkTreeProps> = ({ nodes }) => {
   const {
     openContextMenu,
     activeFilter,
+    unlockedFolderIds,
     handleDrop,
   } = useBookmarks();
 
   // If a filter is active, display a specialized flat list with breadcrumbs
   if (activeFilter !== 'all') {
-    const allBookmarks = flattenBookmarks(nodes);
+    const allBookmarks = flattenBookmarks(nodes, unlockedFolderIds);
 
     let filteredBookmarks = allBookmarks;
     if (activeFilter === 'favorites') {
@@ -69,8 +70,13 @@ export const BookmarkTree: React.FC<BookmarkTreeProps> = ({ nodes }) => {
     return <EmptyState type="empty-library" />;
   }
 
-  // Handle dropping onto root container
+  // Handle dropping onto root container (find first unlocked root folder)
+  const firstUnlockedRoot = nodes.find(
+    n => n.type === 'folder' && !isFolderLocked(n, unlockedFolderIds)
+  );
+
   const handleRootDragOver = (e: React.DragEvent) => {
+    if (!firstUnlockedRoot) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
   };
@@ -78,8 +84,8 @@ export const BookmarkTree: React.FC<BookmarkTreeProps> = ({ nodes }) => {
   const handleRootDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     const sourceId = e.dataTransfer.getData('text/plain');
-    if (sourceId && nodes[0]) {
-      await handleDrop(sourceId, nodes[0].id, 'inside');
+    if (sourceId && firstUnlockedRoot) {
+      await handleDrop(sourceId, firstUnlockedRoot.id, 'inside');
     }
   };
 

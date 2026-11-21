@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   BookmarkNode,
   SidebarFilter,
@@ -17,7 +17,10 @@ import {
   collectFolderBookmarks,
   normalizeBookmarkUrl,
   findDefaultWritableFolderId,
+  isFolderLocked,
+  getLockingAncestor,
 } from '../utils/treeUtils';
+import { hashPassword, verifyPassword } from '../utils/passwordUtils';
 
 interface BookmarkContextType {
   tree: BookmarkNode[];
@@ -62,7 +65,8 @@ interface BookmarkContextType {
     parentId: string | null,
     title: string,
     insertAfterId?: string | null,
-    targetIndex?: number
+    targetIndex?: number,
+    secretConfig?: { isSecret: boolean; password?: string; unlockAfterCreate?: boolean }
   ) => Promise<BookmarkNode | null>;
   renameNode: (id: string, newTitle: string) => Promise<void>;
   deleteNode: (id: string) => Promise<void>;
@@ -120,6 +124,14 @@ interface BookmarkContextType {
   openNoteDialog: (node: BookmarkNode) => void;
   closeNoteDialog: () => void;
   updateBookmarkNote: (id: string, note: string) => Promise<void>;
+
+  // Secret Folder Lock / Unlock
+  unlockedFolderIds: Set<string>;
+  folderToUnlock: BookmarkNode | null;
+  openUnlockDialog: (folder: BookmarkNode, onUnlocked?: () => void) => void;
+  closeUnlockDialog: () => void;
+  unlockFolder: (folderId: string, password: string) => Promise<boolean>;
+  lockFolder: (folderId: string) => void;
 
   isDetailsOpen: boolean;
   setIsDetailsOpen: (open: boolean) => void;
@@ -291,6 +303,11 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [nodeToEditNote, setNodeToEditNote] = useState<BookmarkNode | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState<boolean>(false);
 
+  // Secret folder unlock state (session-only in memory)
+  const [unlockedFolderIds, setUnlockedFolderIds] = useState<Set<string>>(() => new Set());
+  const [folderToUnlock, setFolderToUnlock] = useState<BookmarkNode | null>(null);
+  const pendingUnlockCallbackRef = useRef<(() => void) | null>(null);
+
   // Toasts
   const [toasts, setToasts] = useState<ToastInfo[]>([]);
 
@@ -317,7 +334,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       setTree(data);
       setSelectedFolderId(prev => {
         if (prev && findNodeById(data, prev)) return prev;
-        return findDefaultWritableFolderId(data);
+        return findDefaultWritableFolderId(data, unlockedFolderIds);
       });
       setError(null);
     } catch (err: any) {
@@ -345,6 +362,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const resetToMockDefaults = useCallback(() => {
     const defaultData = bookmarkService.resetMockData();
     setTree(defaultData);
+    setUnlockedFolderIds(new Set());
     setExpandedFolderIds(new Set(['root-bookmarks', 'folder-dev', 'folder-react', 'folder-projects']));
     setSelectedFolderId('root-bookmarks');
     addToast('Restored sample bookmark hierarchy', 'success');
@@ -357,32 +375,55 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   }, [tree, selectedNodeId]);
 
   // Folder Expansion
-  const toggleFolder = useCallback((id: string) => {
-    setExpandedFolderIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
+  const toggleFolder = useCallback(
+    (id: string) => {
+      const node = findNodeById(tree, id);
+      if (node && isFolderLocked(node, unlockedFolderIds)) {
+        pendingUnlockCallbackRef.current = () => {
+          setSelectedFolderId(id);
+          setSelectedNodeId(id);
+          setExpandedFolderIds(prev => {
+            const next = new Set(prev);
+            next.add(id);
+            return next;
+          });
+        };
+        setFolderToUnlock(node);
+        return;
       }
-      return next;
-    });
-  }, []);
+      setExpandedFolderIds(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      });
+    },
+    [tree, unlockedFolderIds]
+  );
 
-  const expandFolder = useCallback((id: string) => {
-    setExpandedFolderIds(prev => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
-  }, []);
+  const expandFolder = useCallback(
+    (id: string) => {
+      const node = findNodeById(tree, id);
+      if (node && isFolderLocked(node, unlockedFolderIds)) return;
+      setExpandedFolderIds(prev => {
+        if (prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+      });
+    },
+    [tree, unlockedFolderIds]
+  );
 
   const expandAll = useCallback(() => {
     const allIds = new Set<string>();
     const collectFolderIds = (nodes: BookmarkNode[]) => {
       for (const node of nodes) {
         if (node.type === 'folder') {
+          if (isFolderLocked(node, unlockedFolderIds)) continue;
           allIds.add(node.id);
           if (node.children) collectFolderIds(node.children);
         }
@@ -390,19 +431,19 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     };
     collectFolderIds(tree);
     setExpandedFolderIds(allIds);
-    addToast('Expanded all folders', 'info');
-  }, [tree, addToast]);
+    addToast('Expanded all accessible folders', 'info');
+  }, [tree, unlockedFolderIds, addToast]);
 
   const collapseAll = useCallback(() => {
     setExpandedFolderIds(new Set(['root-bookmarks']));
     addToast('Collapsed all folders', 'info');
   }, [addToast]);
 
-  // Search Results memo
+  // Search Results memo (never exposes contents of locked secret folders)
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
-    return searchTree(tree, searchQuery);
-  }, [tree, searchQuery]);
+    return searchTree(tree, searchQuery, unlockedFolderIds);
+  }, [tree, searchQuery, unlockedFolderIds]);
 
   // Context Menu
   const openContextMenu = useCallback((e: React.MouseEvent, node: BookmarkNode | null, isBackground = false) => {
@@ -421,12 +462,115 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     setContextMenu(prev => ({ ...prev, isOpen: false }));
   }, []);
 
+  // Unlock / Lock secret folder controls
+  const openUnlockDialog = useCallback(
+    (folder: BookmarkNode, onUnlocked?: () => void) => {
+      pendingUnlockCallbackRef.current = onUnlocked || null;
+      setFolderToUnlock(folder);
+      closeContextMenu();
+    },
+    [closeContextMenu]
+  );
+
+  const closeUnlockDialog = useCallback(() => {
+    setFolderToUnlock(null);
+    pendingUnlockCallbackRef.current = null;
+  }, []);
+
+  const unlockFolder = useCallback(
+    async (folderId: string, password: string): Promise<boolean> => {
+      const folder = findNodeById(tree, folderId);
+      if (!folder || folder.type !== 'folder') return false;
+      if (!folder.isSecret) {
+        setUnlockedFolderIds(prev => new Set(prev).add(folderId));
+        return true;
+      }
+
+      const valid = await verifyPassword(password, folder.passwordHash, folder.passwordSalt);
+      if (!valid) {
+        return false;
+      }
+
+      setUnlockedFolderIds(prev => {
+        const next = new Set(prev);
+        next.add(folderId);
+        return next;
+      });
+      setExpandedFolderIds(prev => {
+        const next = new Set(prev);
+        next.add(folderId);
+        return next;
+      });
+      setSelectedFolderId(folderId);
+      addToast(`Secret folder "${folder.title}" unlocked`, 'success');
+
+      const callback = pendingUnlockCallbackRef.current;
+      pendingUnlockCallbackRef.current = null;
+      if (callback) {
+        callback();
+      }
+      return true;
+    },
+    [tree, addToast]
+  );
+
+  const lockFolder = useCallback(
+    (folderId: string) => {
+      const folder = findNodeById(tree, folderId);
+      if (!folder) return;
+
+      // Also lock & collapse any descendant folders inside this secret folder
+      const idsToLock = new Set<string>();
+      const collectIds = (node: BookmarkNode) => {
+        if (node.type === 'folder') {
+          idsToLock.add(node.id);
+          node.children?.forEach(collectIds);
+        }
+      };
+      collectIds(folder);
+
+      setUnlockedFolderIds(prev => {
+        const next = new Set(prev);
+        idsToLock.forEach(id => next.delete(id));
+        return next;
+      });
+
+      setExpandedFolderIds(prev => {
+        const next = new Set(prev);
+        idsToLock.forEach(id => next.delete(id));
+        return next;
+      });
+
+      if (selectedNodeId && isDescendant(tree, folderId, selectedNodeId) && selectedNodeId !== folderId) {
+        setSelectedNodeId(folderId);
+      }
+
+      closeContextMenu();
+      addToast(`Secret folder "${folder.title}" locked`, 'info');
+    },
+    [tree, selectedNodeId, closeContextMenu, addToast]
+  );
+
   // Dialog helper functions
-  const openAddBookmarkDialog = useCallback((parentId?: string | null) => {
-    setAddBookmarkParentId(parentId !== undefined ? parentId : selectedFolderId || 'root-bookmarks');
-    setIsAddBookmarkOpen(true);
-    closeContextMenu();
-  }, [selectedFolderId, closeContextMenu]);
+  const openAddBookmarkDialog = useCallback(
+    (parentId?: string | null) => {
+      const targetParent = parentId !== undefined ? parentId : selectedFolderId || 'root-bookmarks';
+      if (targetParent) {
+        const locking = getLockingAncestor(tree, targetParent, unlockedFolderIds);
+        if (locking) {
+          openUnlockDialog(locking, () => {
+            setAddBookmarkParentId(targetParent);
+            setIsAddBookmarkOpen(true);
+          });
+          return;
+        }
+      }
+      setAddBookmarkParentId(targetParent);
+      setIsAddBookmarkOpen(true);
+      closeContextMenu();
+    },
+    [tree, selectedFolderId, unlockedFolderIds, openUnlockDialog, closeContextMenu]
+  );
 
   const closeAddBookmarkDialog = useCallback(() => {
     setIsAddBookmarkOpen(false);
@@ -440,15 +584,27 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         const itemNode = findNodeById(tree, insertAfterId);
         resolvedParentId = itemNode?.parentId ?? null;
       }
-      // If parentId is explicitly null, it means root level
-      setCreateFolderParentId(
-        resolvedParentId !== undefined ? resolvedParentId : selectedFolderId || null
-      );
+      const finalParentId =
+        resolvedParentId !== undefined ? resolvedParentId : selectedFolderId || null;
+
+      if (finalParentId) {
+        const locking = getLockingAncestor(tree, finalParentId, unlockedFolderIds);
+        if (locking) {
+          openUnlockDialog(locking, () => {
+            setCreateFolderParentId(finalParentId);
+            setCreateFolderInsertAfterId(insertAfterId || null);
+            setIsCreateFolderOpen(true);
+          });
+          return;
+        }
+      }
+
+      setCreateFolderParentId(finalParentId);
       setCreateFolderInsertAfterId(insertAfterId || null);
       setIsCreateFolderOpen(true);
       closeContextMenu();
     },
-    [tree, selectedFolderId, closeContextMenu]
+    [tree, selectedFolderId, unlockedFolderIds, openUnlockDialog, closeContextMenu]
   );
 
   const closeCreateFolderDialog = useCallback(() => {
@@ -457,28 +613,52 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     setCreateFolderInsertAfterId(null);
   }, []);
 
-  const openMoveDialog = useCallback((node: BookmarkNode) => {
-    setNodeToMove(node);
-    closeContextMenu();
-  }, [closeContextMenu]);
+  const openMoveDialog = useCallback(
+    (node: BookmarkNode) => {
+      const locking = getLockingAncestor(tree, node.id, unlockedFolderIds);
+      if (locking) {
+        openUnlockDialog(locking, () => setNodeToMove(node));
+        return;
+      }
+      setNodeToMove(node);
+      closeContextMenu();
+    },
+    [tree, unlockedFolderIds, openUnlockDialog, closeContextMenu]
+  );
 
   const closeMoveDialog = useCallback(() => {
     setNodeToMove(null);
   }, []);
 
-  const openDeleteDialog = useCallback((node: BookmarkNode) => {
-    setNodeToDelete(node);
-    closeContextMenu();
-  }, [closeContextMenu]);
+  const openDeleteDialog = useCallback(
+    (node: BookmarkNode) => {
+      const locking = getLockingAncestor(tree, node.id, unlockedFolderIds);
+      if (locking) {
+        openUnlockDialog(locking, () => setNodeToDelete(node));
+        return;
+      }
+      setNodeToDelete(node);
+      closeContextMenu();
+    },
+    [tree, unlockedFolderIds, openUnlockDialog, closeContextMenu]
+  );
 
   const closeDeleteDialog = useCallback(() => {
     setNodeToDelete(null);
   }, []);
 
-  const openRenameDialog = useCallback((node: BookmarkNode) => {
-    setNodeToRename(node);
-    closeContextMenu();
-  }, [closeContextMenu]);
+  const openRenameDialog = useCallback(
+    (node: BookmarkNode) => {
+      const locking = getLockingAncestor(tree, node.id, unlockedFolderIds);
+      if (locking) {
+        openUnlockDialog(locking, () => setNodeToRename(node));
+        return;
+      }
+      setNodeToRename(node);
+      closeContextMenu();
+    },
+    [tree, unlockedFolderIds, openUnlockDialog, closeContextMenu]
+  );
 
   const closeRenameDialog = useCallback(() => {
     setNodeToRename(null);
@@ -496,6 +676,14 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   // CRUD Implementations
   const createBookmark = useCallback(
     async (parentId: string | null, title: string, url: string, favicon?: string, note?: string) => {
+      if (parentId) {
+        const locking = getLockingAncestor(tree, parentId, unlockedFolderIds);
+        if (locking) {
+          addToast(`Unlock secret folder "${locking.title}" before adding bookmarks`, 'error');
+          openUnlockDialog(locking);
+          return null;
+        }
+      }
       try {
         const created = await bookmarkService.createBookmark(parentId, title, url, favicon, undefined, note);
         await refreshTree();
@@ -507,7 +695,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         return null;
       }
     },
-    [refreshTree, expandFolder, addToast]
+    [tree, unlockedFolderIds, refreshTree, expandFolder, openUnlockDialog, addToast]
   );
 
   const createFolder = useCallback(
@@ -515,8 +703,23 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       parentId: string | null,
       title: string,
       insertAfterId?: string | null,
-      targetIndex?: number
+      targetIndex?: number,
+      secretConfig?: { isSecret: boolean; password?: string; unlockAfterCreate?: boolean }
     ) => {
+      if (parentId) {
+        const locking = getLockingAncestor(tree, parentId, unlockedFolderIds);
+        if (locking) {
+          addToast(`Unlock secret folder "${locking.title}" first`, 'error');
+          openUnlockDialog(locking);
+          return null;
+        }
+      }
+
+      if (secretConfig?.isSecret && !secretConfig.password?.trim()) {
+        addToast('Password is required for a secret folder', 'error');
+        return null;
+      }
+
       try {
         let indexToUse = targetIndex;
         if (insertAfterId) {
@@ -536,19 +739,39 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
           }
         }
 
-        const created = await bookmarkService.createFolder(parentId, title, indexToUse);
+        let secretOptions: { isSecret?: boolean; passwordHash?: string; passwordSalt?: string } | undefined;
+        if (secretConfig?.isSecret && secretConfig.password) {
+          const { hash, salt } = await hashPassword(secretConfig.password);
+          secretOptions = {
+            isSecret: true,
+            passwordHash: hash,
+            passwordSalt: salt,
+          };
+        }
+
+        const created = await bookmarkService.createFolder(parentId, title, indexToUse, secretOptions);
         await refreshTree();
         if (parentId) expandFolder(parentId);
-        expandFolder(created.id);
-        setSelectedFolderId(created.id);
 
-        const afterItem = insertAfterId ? findNodeById(tree, insertAfterId) : null;
-        if (afterItem) {
-          addToast(`Folder "${created.title}" added after "${afterItem.title}"`, 'success');
-        } else if (!parentId) {
-          addToast(`Root folder "${created.title}" created`, 'success');
+        if (secretConfig?.isSecret) {
+          if (secretConfig.unlockAfterCreate) {
+            setUnlockedFolderIds(prev => new Set(prev).add(created.id));
+            expandFolder(created.id);
+            setSelectedFolderId(created.id);
+          }
+          addToast(`Secret folder "${created.title}" created (password-protected)`, 'success');
         } else {
-          addToast(`Folder "${created.title}" created`, 'success');
+          expandFolder(created.id);
+          setSelectedFolderId(created.id);
+
+          const afterItem = insertAfterId ? findNodeById(tree, insertAfterId) : null;
+          if (afterItem) {
+            addToast(`Folder "${created.title}" added after "${afterItem.title}"`, 'success');
+          } else if (!parentId) {
+            addToast(`Root folder "${created.title}" created`, 'success');
+          } else {
+            addToast(`Folder "${created.title}" created`, 'success');
+          }
         }
         return created;
       } catch (err: any) {
@@ -556,7 +779,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         return null;
       }
     },
-    [tree, refreshTree, expandFolder, addToast]
+    [tree, unlockedFolderIds, refreshTree, expandFolder, openUnlockDialog, addToast]
   );
 
   const renameNode = useCallback(
@@ -610,6 +833,22 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         return false;
       }
 
+      const sourceLocking = getLockingAncestor(tree, id, unlockedFolderIds);
+      if (sourceLocking) {
+        addToast(`Unlock secret folder "${sourceLocking.title}" first`, 'error');
+        openUnlockDialog(sourceLocking);
+        return false;
+      }
+
+      if (destParentId) {
+        const destLocking = getLockingAncestor(tree, destParentId, unlockedFolderIds);
+        if (destLocking) {
+          addToast(`Unlock secret folder "${destLocking.title}" before moving items into it`, 'error');
+          openUnlockDialog(destLocking);
+          return false;
+        }
+      }
+
       // Check if moving a folder into its descendant
       if (isDescendant(tree, id, destParentId || '')) {
         addToast('Cannot move a folder into its own subfolder', 'error');
@@ -627,7 +866,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         return false;
       }
     },
-    [tree, refreshTree, expandFolder, addToast]
+    [tree, unlockedFolderIds, refreshTree, expandFolder, openUnlockDialog, addToast]
   );
 
   const toggleFavorite = useCallback(
@@ -715,7 +954,18 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         return 0;
       }
 
-      const bookmarks = collectFolderBookmarks(folder, Boolean(options?.includeSubfolders));
+      const locking = getLockingAncestor(tree, folderId, unlockedFolderIds);
+      if (locking) {
+        addToast(`Unlock secret folder "${locking.title}" first`, 'info');
+        openUnlockDialog(locking);
+        return 0;
+      }
+
+      const bookmarks = collectFolderBookmarks(
+        folder,
+        Boolean(options?.includeSubfolders),
+        unlockedFolderIds
+      );
       const validUrls = bookmarks
         .map(b => normalizeBookmarkUrl(b.url))
         .filter((u): u is string => Boolean(u));
@@ -898,7 +1148,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       }
       return openedCount;
     },
-    [tree, isIncognito, addToast]
+    [tree, isIncognito, unlockedFolderIds, openUnlockDialog, addToast]
   );
 
   // Drag and drop handler
@@ -960,6 +1210,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         closeMoveDialog();
         closeDeleteDialog();
         closeRenameDialog();
+        closeUnlockDialog();
       }
 
       // Ctrl/Cmd + Shift + B -> Toggle view mode or open manager
@@ -985,6 +1236,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     closeMoveDialog,
     closeDeleteDialog,
     closeRenameDialog,
+    closeUnlockDialog,
     openAddBookmarkDialog,
     addToast,
   ]);
@@ -1056,6 +1308,12 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       openNoteDialog,
       closeNoteDialog,
       updateBookmarkNote,
+      unlockedFolderIds,
+      folderToUnlock,
+      openUnlockDialog,
+      closeUnlockDialog,
+      unlockFolder,
+      lockFolder,
       isDetailsOpen,
       setIsDetailsOpen,
       theme,
@@ -1124,6 +1382,12 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       openNoteDialog,
       closeNoteDialog,
       updateBookmarkNote,
+      unlockedFolderIds,
+      folderToUnlock,
+      openUnlockDialog,
+      closeUnlockDialog,
+      unlockFolder,
+      lockFolder,
       isDetailsOpen,
       theme,
       setTheme,

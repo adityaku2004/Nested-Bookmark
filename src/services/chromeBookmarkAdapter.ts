@@ -1,5 +1,5 @@
 import { BookmarkNode } from '../types/bookmark';
-import { BookmarkProvider } from './bookmarkProvider';
+import { BookmarkProvider, CreateFolderSecretOptions } from './bookmarkProvider';
 import { MockBookmarkAdapter } from './mockBookmarkAdapter';
 import { bookmarkMetadataService } from './bookmarkMetadataService';
 import { getFaviconUrl } from '../utils/treeUtils';
@@ -71,6 +71,9 @@ export class ChromeBookmarkAdapter implements BookmarkProvider {
       noteModified: meta?.noteModified,
       favorite: meta?.favorite || false,
       visitCount: meta?.visitCount || 0,
+      isSecret: meta?.isSecret || false,
+      passwordHash: meta?.passwordHash,
+      passwordSalt: meta?.passwordSalt,
     };
   }
 
@@ -94,16 +97,36 @@ export class ChromeBookmarkAdapter implements BookmarkProvider {
     return transformed;
   }
 
-  async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
+  async createFolder(
+    parentId: string | null,
+    title: string,
+    index?: number,
+    secretOptions?: CreateFolderSecretOptions
+  ): Promise<BookmarkNode> {
     if (!this.isAvailable()) {
-      return this.fallbackAdapter.createFolder(parentId, title, index);
+      return this.fallbackAdapter.createFolder(parentId, title, index, secretOptions);
     }
     const created = await window.chrome!.bookmarks!.create({
       parentId: parentId || undefined,
       title,
       index,
     });
-    return this.transformChromeNode(created);
+
+    if (secretOptions?.isSecret && secretOptions.passwordHash && secretOptions.passwordSalt) {
+      await bookmarkMetadataService.setMetadata(created.id, {
+        isSecret: true,
+        passwordHash: secretOptions.passwordHash,
+        passwordSalt: secretOptions.passwordSalt,
+      });
+    }
+
+    const transformed = this.transformChromeNode(created);
+    if (secretOptions?.isSecret) {
+      transformed.isSecret = true;
+      transformed.passwordHash = secretOptions.passwordHash;
+      transformed.passwordSalt = secretOptions.passwordSalt;
+    }
+    return transformed;
   }
 
   async createBookmark(

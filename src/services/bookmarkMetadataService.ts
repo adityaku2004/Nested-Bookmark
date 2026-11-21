@@ -3,6 +3,9 @@ export interface BookmarkMetadata {
   noteModified?: number;
   favorite?: boolean;
   visitCount?: number;
+  isSecret?: boolean;
+  passwordHash?: string;
+  passwordSalt?: string;
 }
 
 const STORAGE_KEY = 'cross_browser_bookmark_metadata_v1';

@@ -1,10 +1,21 @@
 import { BookmarkNode } from '../types/bookmark';
 
+export interface CreateFolderSecretOptions {
+  isSecret?: boolean;
+  passwordHash?: string;
+  passwordSalt?: string;
+}
+
 export interface BookmarkProvider {
   name: string;
   isAvailable(): boolean;
   getTree(): Promise<BookmarkNode[]>;
-  createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode>;
+  createFolder(
+    parentId: string | null,
+    title: string,
+    index?: number,
+    secretOptions?: CreateFolderSecretOptions
+  ): Promise<BookmarkNode>;
   createBookmark(
     parentId: string | null,
     title: string,

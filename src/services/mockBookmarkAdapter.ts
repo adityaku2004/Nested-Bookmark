@@ -1,5 +1,5 @@
 import { BookmarkNode } from '../types/bookmark';
-import { BookmarkProvider } from './bookmarkProvider';
+import { BookmarkProvider, CreateFolderSecretOptions } from './bookmarkProvider';
 import { findNodeById, findParentNode } from '../utils/treeUtils';
 
 const STORAGE_KEY = 'cross_browser_bookmarks_v1';
@@ -297,7 +297,12 @@ export class MockBookmarkAdapter implements BookmarkProvider {
     return JSON.parse(JSON.stringify(this.tree));
   }
 
-  async createFolder(parentId: string | null, title: string, index?: number): Promise<BookmarkNode> {
+  async createFolder(
+    parentId: string | null,
+    title: string,
+    index?: number,
+    secretOptions?: CreateFolderSecretOptions
+  ): Promise<BookmarkNode> {
     const isRoot = !parentId || parentId === '__root__' || parentId === 'root';
     const newFolder: BookmarkNode = {
       id: `folder-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -307,6 +312,9 @@ export class MockBookmarkAdapter implements BookmarkProvider {
       children: [],
       dateAdded: Date.now(),
       dateModified: Date.now(),
+      isSecret: secretOptions?.isSecret ? true : undefined,
+      passwordHash: secretOptions?.isSecret ? secretOptions.passwordHash : undefined,
+      passwordSalt: secretOptions?.isSecret ? secretOptions.passwordSalt : undefined,
     };
 
     if (newFolder.parentId) {
