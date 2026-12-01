@@ -6,8 +6,12 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:chrome": "vite build",
+    "build:firefox": "vite build",
+    "pack:xpi": "vite build && node scripts/pack-xpi.mjs",
+    "pack:all": "vite build && node scripts/pack-xpi.mjs --all",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist chrome-dist firefox-dist web-ext-artifacts server.js",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

@@ -64,9 +64,77 @@ function aistudioMediaPlugin(): Plugin {
 }
 // LINT.ThenChange(//depot/google3/java/com/google/alkali/boq/makersuite/applet_dev_service/templates/initializers/react_theme/vite.config.ts:aistudio_media_plugin)
 
+function extensionDistPlugin(): Plugin {
+  return {
+    name: 'vite-plugin-extension-dists',
+    apply: 'build',
+    closeBundle() {
+      const distDir = path.resolve(__dirname, 'dist');
+      if (!fs.existsSync(distDir)) return;
+
+      const publicManifestPath = path.resolve(__dirname, 'public', 'manifest.json');
+      if (!fs.existsSync(publicManifestPath)) return;
+
+      const baseManifest = JSON.parse(fs.readFileSync(publicManifestPath, 'utf-8'));
+
+      const sharedManifest = {
+        ...baseManifest,
+        options_ui: baseManifest.options_ui || {
+          page: 'index.html',
+          open_in_tab: true,
+        },
+      };
+
+      const targets: Array<{ dirName: string; manifest: Record<string, unknown> }> = [
+        {
+          dirName: 'chrome-dist',
+          manifest: (() => {
+            const { browser_specific_settings: _ignored, ...chromeManifest } = sharedManifest;
+            return chromeManifest;
+          })(),
+        },
+        {
+          dirName: 'firefox-dist',
+          manifest: {
+            ...sharedManifest,
+            browser_specific_settings: {
+              ...(sharedManifest.browser_specific_settings || {}),
+              gecko: {
+                id: 'cross-browser-bookmarks@local.addon',
+                strict_min_version: '109.0',
+                ...(sharedManifest.browser_specific_settings?.gecko || {}),
+                data_collection_permissions: {
+                  required: ['none'],
+                },
+              },
+            },
+          },
+        },
+      ];
+
+      for (const target of targets) {
+        const targetDir = path.resolve(__dirname, target.dirName);
+        fs.rmSync(targetDir, { recursive: true, force: true });
+        fs.cpSync(distDir, targetDir, { recursive: true });
+
+        const studioAssetsDir = path.join(targetDir, 'assets', 'aistudio');
+        if (fs.existsSync(studioAssetsDir)) {
+          fs.rmSync(studioAssetsDir, { recursive: true, force: true });
+        }
+
+        fs.writeFileSync(
+          path.join(targetDir, 'manifest.json'),
+          JSON.stringify(target.manifest, null, 2) + '\n',
+          'utf-8'
+        );
+      }
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), aistudioMediaPlugin()],
+    plugins: [react(), tailwindcss(), aistudioMediaPlugin(), extensionDistPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

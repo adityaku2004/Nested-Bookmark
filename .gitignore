@@ -5,6 +5,8 @@ node_modules/
 
 # Build and distribution outputs
 dist/
+chrome-dist/
+firefox-dist/
 dist-ssr/
 build/
 out/
