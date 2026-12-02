@@ -365,12 +365,51 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     }
   };
 
-  const handleOpenDestinationFolder = () => {
-    if (targetFolderId) {
-      setSelectedFolderId(targetFolderId);
+  const handleOpenDestinationFolder = (folderIdOverride?: string) => {
+    const destFolderId = folderIdOverride ?? targetFolderId;
+    if (destFolderId) {
+      setSelectedFolderId(destFolderId);
     }
-    setViewMode('manager');
-    if (onOpenFolder && targetFolderId) onOpenFolder(targetFolderId);
+
+    if (typeof window !== 'undefined') {
+      const runtimeApi = window.chrome?.runtime || window.browser?.runtime;
+      const tabsApi = window.chrome?.tabs || window.browser?.tabs;
+      const query = destFolderId
+        ? `?folderId=${encodeURIComponent(destFolderId)}&view=folder`
+        : '';
+
+      if (runtimeApi?.getURL && tabsApi?.create) {
+        tabsApi.create({
+          url: runtimeApi.getURL(`index.html${query}`),
+          windowId: activeWindowId,
+        });
+        if (onOpenFolder && destFolderId) onOpenFolder(destFolderId);
+        if (onClose) onClose();
+        return;
+      }
+
+      // Standalone Web / Simulator: open the folder contents view in a new browser tab
+      const targetUrl = new URL(window.location.href);
+      if (targetUrl.pathname.endsWith('popup.html')) {
+        targetUrl.pathname = targetUrl.pathname.replace(/popup\.html$/, 'index.html');
+      }
+      targetUrl.hash = '';
+      targetUrl.searchParams.delete('mode');
+      if (destFolderId) {
+        targetUrl.searchParams.set('folderId', destFolderId);
+        targetUrl.searchParams.set('view', 'folder');
+      }
+
+      const anchor = document.createElement('a');
+      anchor.href = targetUrl.toString();
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+    }
+
+    if (onOpenFolder && destFolderId) onOpenFolder(destFolderId);
     if (onClose) onClose();
   };
 
@@ -658,6 +697,22 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
               </span>
 
               <div className="flex items-center gap-2 shrink-0">
+                {selectedFolderNode && (
+                  <button
+                    id="popup-open-view-folder-btn"
+                    type="button"
+                    onClick={() => handleOpenDestinationFolder(selectedFolderNode.id)}
+                    className={`text-[10px] font-medium flex items-center gap-1 transition-colors ${
+                      isLight
+                        ? 'text-blue-600 hover:text-blue-700'
+                        : 'text-blue-400 hover:text-blue-300'
+                    }`}
+                    title="Open folder contents in a new tab"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>View Folder</span>
+                  </button>
+                )}
                 {selectedFolderNode?.isSecret && !targetLockingFolder && (
                   <button
                     id="popup-open-lock-folder-btn"
@@ -859,7 +914,7 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
             <button
               id="popup-open-folder-btn"
               type="button"
-              onClick={handleOpenDestinationFolder}
+              onClick={() => handleOpenDestinationFolder()}
               className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm shadow-blue-900/30"
             >
               <FolderOpen className="w-3.5 h-3.5" />

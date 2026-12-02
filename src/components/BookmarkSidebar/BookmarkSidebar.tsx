@@ -27,6 +27,9 @@ export const BookmarkSidebar: React.FC = () => {
     setSelectedFolderId,
     expandedFolderIds,
     unlockedFolderIds,
+    focusedFolderId,
+    setFocusedFolderId,
+    clearFocusedFolder,
     toggleFolder,
     lockFolder,
     openCreateFolderDialog,
@@ -83,6 +86,9 @@ export const BookmarkSidebar: React.FC = () => {
           onClick={() => {
             setActiveFilter('all');
             setSelectedFolderId(folder.id);
+            if (focusedFolderId) {
+              setFocusedFolderId(folder.id);
+            }
             toggleFolder(folder.id);
           }}
           onContextMenu={e => openContextMenu(e, folder)}
@@ -227,7 +233,10 @@ export const BookmarkSidebar: React.FC = () => {
               key={item.id}
               id={`filter-${item.id}`}
               type="button"
-              onClick={() => setActiveFilter(item.id)}
+              onClick={() => {
+                clearFocusedFolder();
+                setActiveFilter(item.id);
+              }}
               className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 isActive
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/30 font-semibold'

@@ -19,6 +19,7 @@ import {
   findDefaultWritableFolderId,
   isFolderLocked,
   getLockingAncestor,
+  getNodePath,
 } from '../utils/treeUtils';
 import { hashPassword, verifyPassword } from '../utils/passwordUtils';
 
@@ -48,6 +49,9 @@ interface BookmarkContextType {
   searchResults: { node: BookmarkNode; path: string }[];
   activeFilter: SidebarFilter;
   setActiveFilter: (filter: SidebarFilter) => void;
+  focusedFolderId: string | null;
+  setFocusedFolderId: (id: string | null) => void;
+  clearFocusedFolder: () => void;
 
   // Extension Context & Views
   viewMode: ExtensionViewMode;
@@ -162,6 +166,23 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilter, setActiveFilter] = useState<SidebarFilter>('all');
+  const [focusedFolderId, setFocusedFolderId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('folderId');
+    }
+    return null;
+  });
+  const appliedInitialUrlFolderRef = useRef<boolean>(false);
+  const clearFocusedFolder = useCallback(() => {
+    setFocusedFolderId(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('folderId');
+      url.searchParams.delete('view');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
   const [viewMode, setViewMode] = useState<ExtensionViewMode>('manager');
   const [browserTarget, setBrowserTargetState] = useState<BrowserTarget>(bookmarkService.getActiveTarget());
   const [extensionIncognito, setExtensionIncognito] = useState<boolean>(() => {
@@ -332,10 +353,42 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       setLoading(true);
       const data = await bookmarkService.getBookmarkTree();
       setTree(data);
-      setSelectedFolderId(prev => {
-        if (prev && findNodeById(data, prev)) return prev;
-        return findDefaultWritableFolderId(data, unlockedFolderIds);
-      });
+
+      const urlFolderId =
+        !appliedInitialUrlFolderRef.current && typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('folderId')
+          : null;
+
+      if (urlFolderId) {
+        appliedInitialUrlFolderRef.current = true;
+        const targetNode = findNodeById(data, urlFolderId);
+        if (targetNode && targetNode.type === 'folder') {
+          setSelectedFolderId(urlFolderId);
+          setSelectedNodeId(urlFolderId);
+          setFocusedFolderId(urlFolderId);
+          setActiveFilter('all');
+
+          const pathNodes = getNodePath(data, urlFolderId);
+          setExpandedFolderIds(prev => {
+            const next = new Set(prev);
+            for (const p of pathNodes) {
+              if (p.type === 'folder' && !p.isSecret) {
+                next.add(p.id);
+              }
+            }
+            return next;
+          });
+        } else {
+          setFocusedFolderId(null);
+        }
+      } else {
+        appliedInitialUrlFolderRef.current = true;
+        setSelectedFolderId(prev => {
+          if (prev && findNodeById(data, prev)) return prev;
+          return findDefaultWritableFolderId(data, unlockedFolderIds);
+        });
+      }
+
       setError(null);
     } catch (err: any) {
       setError(err.message || 'Failed to load bookmark tree');
@@ -1262,6 +1315,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       searchResults,
       activeFilter,
       setActiveFilter,
+      focusedFolderId,
+      setFocusedFolderId,
+      clearFocusedFolder,
       viewMode,
       setViewMode,
       browserTarget,
@@ -1339,6 +1395,8 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       searchQuery,
       searchResults,
       activeFilter,
+      focusedFolderId,
+      clearFocusedFolder,
       viewMode,
       browserTarget,
       setBrowserTarget,
