@@ -16,6 +16,7 @@ import {
   Shield,
   Lock,
   LockOpen,
+  Folder,
 } from 'lucide-react';
 
 export const ContextMenu: React.FC = () => {
@@ -72,7 +73,7 @@ export const ContextMenu: React.FC = () => {
   // Calculate position constrained within viewport
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const menuWidth = 205;
+  const menuWidth = 212;
   const menuHeight = isLocked ? 90 : isFolder ? 340 : 280;
 
   const left = Math.min(contextMenu.x, viewportWidth - menuWidth - 10);
@@ -91,7 +92,7 @@ export const ContextMenu: React.FC = () => {
       ref={menuRef}
       id="bookmark-context-menu"
       style={{ left: `${left}px`, top: `${top}px` }}
-      className="fixed z-50 w-52 rounded-xl border border-slate-700/80 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl shadow-black/80 text-slate-200 text-xs animate-in fade-in zoom-in-95 duration-100 select-none"
+      className="fixed z-50 w-52 rounded-xl border border-slate-200 bg-white/98 text-slate-800 shadow-xl shadow-slate-300/50 dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-2xl dark:shadow-black/80 dark:text-slate-200 backdrop-blur-md p-1.5 text-xs animate-in fade-in zoom-in-95 duration-100 select-none"
     >
       {/* Background or Empty Area Menu */}
       {isBackground && (
@@ -100,27 +101,27 @@ export const ContextMenu: React.FC = () => {
             id="ctx-bg-new-root-folder"
             type="button"
             onClick={() => openCreateFolderDialog(null)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-cyan-300 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-sky-700 dark:hover:bg-blue-600/20 dark:hover:text-cyan-300 transition-colors text-left"
           >
-            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+            <Layers className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
             <span>New Root Folder</span>
           </button>
           <button
             id="ctx-bg-add-bookmark"
             type="button"
             onClick={() => openAddBookmarkDialog(null)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
           >
-            <BookmarkPlus className="w-3.5 h-3.5 text-blue-400" />
+            <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Add Bookmark</span>
           </button>
         </>
       )}
 
-      {/* Locked Secret Folder Context Menu (no counts or mutations revealed until unlocked) */}
+      {/* Locked Secret Folder Context Menu */}
       {!isBackground && node && isFolder && isLocked && (
         <>
-          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-violet-300 truncate flex items-center gap-1.5">
+          <div className="px-2 py-1 mb-1 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-violet-700 dark:text-violet-300 truncate flex items-center gap-1.5">
             <Lock className="w-3 h-3 shrink-0" />
             <span className="truncate">{node.title}</span>
           </div>
@@ -131,9 +132,9 @@ export const ContextMenu: React.FC = () => {
               openUnlockDialog(node);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-600/20 text-violet-300 hover:text-violet-200 transition-colors text-left font-medium"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-50 text-violet-700 hover:text-violet-900 dark:hover:bg-violet-600/20 dark:text-violet-300 dark:hover:text-violet-200 transition-colors text-left font-medium"
           >
-            <LockOpen className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+            <LockOpen className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
             <span>Unlock Secret Folder</span>
           </button>
         </>
@@ -142,11 +143,11 @@ export const ContextMenu: React.FC = () => {
       {/* Unlocked / Normal Folder Context Menu */}
       {!isBackground && node && isFolder && !isLocked && (
         <>
-          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate flex items-center gap-1.5">
+          <div className="px-2 py-1 mb-1 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate flex items-center gap-1.5">
             {node.isSecret ? (
-              <LockOpen className="w-3 h-3 text-emerald-400 shrink-0" />
+              <LockOpen className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : (
-              <span>📁</span>
+              <Folder className="w-3 h-3 text-amber-500 dark:text-amber-400 shrink-0" />
             )}
             <span className="truncate">{node.title}</span>
           </div>
@@ -159,12 +160,12 @@ export const ContextMenu: React.FC = () => {
                   lockFolder(node.id);
                   closeContextMenu();
                 }}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-600/20 text-violet-300 hover:text-violet-200 transition-colors text-left font-medium"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-50 text-violet-700 hover:text-violet-900 dark:hover:bg-violet-600/20 dark:text-violet-300 dark:hover:text-violet-200 transition-colors text-left font-medium"
               >
-                <Lock className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                <Lock className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
                 <span>Lock Secret Folder</span>
               </button>
-              <div className="h-px bg-slate-800 my-1" />
+              <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
             </>
           )}
           {directFolderCount > 0 && (
@@ -175,10 +176,10 @@ export const ContextMenu: React.FC = () => {
                 openAllFolderTabs(node.id, { includeSubfolders: false });
                 closeContextMenu();
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left font-medium"
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left font-medium"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-              <span className="truncate">Open All Tabs ({directFolderCount})</span>
+              <ExternalLink className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="truncate tabular-nums">Open All Tabs ({directFolderCount})</span>
             </button>
           )}
           {totalFolderCount > directFolderCount && (
@@ -189,10 +190,10 @@ export const ContextMenu: React.FC = () => {
                 openAllFolderTabs(node.id, { includeSubfolders: true });
                 closeContextMenu();
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyan-600/20 hover:text-cyan-300 transition-colors text-left"
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-sky-50 hover:text-sky-800 dark:hover:bg-cyan-600/20 dark:hover:text-cyan-300 transition-colors text-left"
             >
-              <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              <span className="truncate">Open All + Subfolders ({totalFolderCount})</span>
+              <Layers className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400 shrink-0" />
+              <span className="truncate tabular-nums">Open All + Subfolders ({totalFolderCount})</span>
             </button>
           )}
           {!isIncognito && totalFolderCount > 0 && (
@@ -206,65 +207,65 @@ export const ContextMenu: React.FC = () => {
                 });
                 closeContextMenu();
               }}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-600/20 hover:text-violet-300 transition-colors text-left"
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-violet-50 hover:text-violet-800 dark:hover:bg-violet-600/20 dark:hover:text-violet-300 transition-colors text-left"
             >
-              <Shield className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+              <Shield className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
               <span className="truncate">Open All in Incognito</span>
             </button>
           )}
-          {totalFolderCount > 0 && <div className="h-px bg-slate-800 my-1" />}
+          {totalFolderCount > 0 && <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />}
           <button
             id="ctx-folder-new-subfolder"
             type="button"
             onClick={() => openCreateFolderDialog(node.id)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-blue-400" />
+            <FolderPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>New Subfolder</span>
           </button>
           <button
             id="ctx-folder-new-root-folder"
             type="button"
             onClick={() => openCreateFolderDialog(null)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-cyan-300 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-sky-50 hover:text-sky-800 dark:hover:bg-blue-600/20 dark:hover:text-cyan-300 transition-colors text-left"
           >
-            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+            <Layers className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
             <span>New Root Folder</span>
           </button>
           <button
             id="ctx-folder-add-bookmark"
             type="button"
             onClick={() => openAddBookmarkDialog(node.id)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
           >
-            <BookmarkPlus className="w-3.5 h-3.5 text-blue-400" />
+            <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Add Bookmark Here</span>
           </button>
-          <div className="h-px bg-slate-800 my-1" />
+          <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
           <button
             id="ctx-folder-rename"
             type="button"
             onClick={() => openRenameDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
-            <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+            <Edit3 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             <span>Rename</span>
           </button>
           <button
             id="ctx-folder-move"
             type="button"
             onClick={() => openMoveDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
-            <CornerUpRight className="w-3.5 h-3.5 text-indigo-400" />
+            <CornerUpRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
             <span>Move</span>
           </button>
-          <div className="h-px bg-slate-800 my-1" />
+          <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
           <button
             id="ctx-folder-delete"
             type="button"
             onClick={() => openDeleteDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors text-left font-medium"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 hover:text-rose-700 dark:hover:bg-red-500/20 dark:text-red-400 dark:hover:text-red-300 transition-colors text-left font-medium"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Delete Folder</span>
@@ -275,8 +276,9 @@ export const ContextMenu: React.FC = () => {
       {/* Bookmark Context Menu */}
       {!isBackground && node && !isFolder && (
         <>
-          <div className="px-2 py-1 mb-1 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate">
-            🔖 {node.title}
+          <div className="px-2 py-1 mb-1 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate flex items-center gap-1.5">
+            <Globe className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="truncate">{node.title}</span>
           </div>
           <button
             id="ctx-bm-open"
@@ -285,9 +287,9 @@ export const ContextMenu: React.FC = () => {
               openBookmark(node.url, false);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
           >
-            <Globe className="w-3.5 h-3.5 text-blue-400" />
+            <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Open</span>
           </button>
           <button
@@ -297,27 +299,27 @@ export const ContextMenu: React.FC = () => {
               openBookmark(node.url, true);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-600/20 hover:text-blue-400 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+            <ExternalLink className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
             <span>Open in New Tab</span>
           </button>
           <button
             id="ctx-bm-add-folder-after"
             type="button"
             onClick={() => openCreateFolderDialog(node.parentId, node.id)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/20 hover:text-cyan-300 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-sky-50 hover:text-sky-800 dark:hover:bg-cyan-500/20 dark:hover:text-cyan-300 transition-colors text-left"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-cyan-400" />
+            <FolderPlus className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
             <span>Add Folder After</span>
           </button>
           <button
             id="ctx-bm-copy-url"
             type="button"
             onClick={handleCopyUrl}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
-            <Copy className="w-3.5 h-3.5 text-slate-400" />
+            <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             <span>Copy URL</span>
           </button>
           <button
@@ -327,45 +329,51 @@ export const ContextMenu: React.FC = () => {
               toggleFavorite(node.id);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
-            <Star className={`w-3.5 h-3.5 ${node.favorite ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}`} />
+            <Star
+              className={`w-3.5 h-3.5 ${
+                node.favorite
+                  ? 'text-amber-500 fill-amber-500 dark:text-amber-400 dark:fill-amber-400'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            />
             <span>{node.favorite ? 'Unfavorite' : 'Favorite'}</span>
           </button>
           <button
             id="ctx-bm-note"
             type="button"
             onClick={() => openNoteDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-500/20 hover:text-amber-300 text-amber-400 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-50 hover:text-amber-800 text-amber-700 dark:hover:bg-amber-500/20 dark:hover:text-amber-300 dark:text-amber-400 transition-colors text-left"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{node.note ? 'Edit Note' : 'Add Note'}</span>
           </button>
-          <div className="h-px bg-slate-800 my-1" />
+          <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
           <button
             id="ctx-bm-move"
             type="button"
             onClick={() => openMoveDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
-            <CornerUpRight className="w-3.5 h-3.5 text-indigo-400" />
+            <CornerUpRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
             <span>Move</span>
           </button>
           <button
             id="ctx-bm-rename"
             type="button"
             onClick={() => openRenameDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 hover:text-white transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
-            <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+            <Edit3 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             <span>Rename</span>
           </button>
-          <div className="h-px bg-slate-800 my-1" />
+          <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
           <button
             id="ctx-bm-delete"
             type="button"
             onClick={() => openDeleteDialog(node)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors text-left"
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 hover:text-rose-700 dark:hover:bg-red-500/20 dark:text-red-400 dark:hover:text-red-300 transition-colors text-left"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Delete</span>

@@ -45,16 +45,16 @@ export const BookmarkTree: React.FC<BookmarkTreeProps> = ({ nodes }) => {
     return (
       <div
         id="filtered-bookmark-list"
-        className="space-y-1 p-2"
+        className="space-y-0.5 p-2"
         onContextMenu={e => openContextMenu(e, null, true)}
       >
-        <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center justify-between border-b border-slate-800/80 mb-2">
+        <div className="px-2 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 mb-2">
           <span>
-            {activeFilter === 'favorites' && '⭐ Favorite Bookmarks'}
-            {activeFilter === 'recent' && '🕒 Recently Added Bookmarks'}
-            {activeFilter === 'visited' && '🔥 Most Visited Bookmarks'}
+            {activeFilter === 'favorites' && 'Favorite Bookmarks'}
+            {activeFilter === 'recent' && 'Recently Added Bookmarks'}
+            {activeFilter === 'visited' && 'Most Visited Bookmarks'}
           </span>
-          <span className="text-[11px] font-normal text-slate-500">
+          <span className="text-[11px] font-normal tabular-nums text-slate-500">
             {filteredBookmarks.length} {filteredBookmarks.length === 1 ? 'bookmark' : 'bookmarks'}
           </span>
         </div>
@@ -95,13 +95,14 @@ export const BookmarkTree: React.FC<BookmarkTreeProps> = ({ nodes }) => {
       onDragOver={handleRootDragOver}
       onDrop={handleRootDrop}
       onContextMenu={e => openContextMenu(e, null, true)}
-      className="space-y-0.5 p-2 min-h-[350px] select-none"
+      className="p-2 min-h-[350px] select-none"
     >
-      {nodes.map(node => {
+      {nodes.map((node, idx) => {
+        const isLast = idx === nodes.length - 1;
         if (node.type === 'folder') {
-          return <BookmarkFolder key={node.id} node={node} depth={0} />;
+          return <BookmarkFolder key={node.id} node={node} depth={0} isLast={isLast} />;
         }
-        return <BookmarkItem key={node.id} node={node} depth={0} />;
+        return <BookmarkItem key={node.id} node={node} depth={0} isLast={isLast} />;
       })}
     </div>
   );

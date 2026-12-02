@@ -45,30 +45,30 @@ export const BookmarkSidebar: React.FC = () => {
     {
       id: 'all',
       label: 'All Bookmarks',
-      icon: <Bookmark className="w-4 h-4 text-blue-400" />,
+      icon: <Bookmark className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
       badge: allBookmarks.length,
     },
     {
       id: 'favorites',
       label: 'Favorites',
-      icon: <Star className="w-4 h-4 text-amber-400 fill-amber-400/20" />,
+      icon: <Star className="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-400/20" />,
       badge: favCount,
     },
     {
       id: 'recent',
       label: 'Recently Added',
-      icon: <Clock className="w-4 h-4 text-cyan-400" />,
+      icon: <Clock className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />,
       badge: recentCount,
     },
     {
       id: 'visited',
       label: 'Most Visited',
-      icon: <Flame className="w-4 h-4 text-rose-400" />,
+      icon: <Flame className="w-4 h-4 text-rose-500 dark:text-rose-400" />,
     },
   ];
 
-  // Quick recursive folder navigation for sidebar
-  const renderFolderNav = (folder: any, depth = 0) => {
+  // Quick recursive folder navigation for sidebar with aligned tree connector lines
+  const renderFolderNav = (folder: any, depth = 0, isLast = true) => {
     if (folder.type !== 'folder') return null;
 
     const isRoot = depth === 0;
@@ -78,10 +78,28 @@ export const BookmarkSidebar: React.FC = () => {
     const isExpanded = expandedFolderIds.has(folder.id) && !isLocked;
     const isSelected = selectedFolderId === folder.id && activeFilter === 'all';
     const subfolders = isLocked ? [] : folder.children?.filter((c: any) => c.type === 'folder') || [];
-    const indentPadding = isRoot ? 8 : depth * 14 + 8;
 
     return (
-      <div key={folder.id} className="w-full">
+      <div
+        key={folder.id}
+        className={`relative w-full ${depth > 0 ? 'pl-3.5 py-[1px]' : 'mb-1'}`}
+      >
+        {/* Sidebar tree connector lines for nested folders */}
+        {depth > 0 && (
+          <>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 w-3.5 h-[16px] border-l-[1.5px] border-b-[1.5px] rounded-bl-md border-slate-300 dark:border-slate-700/80"
+            />
+            {!isLast && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 top-[10px] bottom-0 border-l-[1.5px] border-slate-300 dark:border-slate-700/80"
+              />
+            )}
+          </>
+        )}
+
         <div
           onClick={() => {
             setActiveFilter('all');
@@ -92,19 +110,18 @@ export const BookmarkSidebar: React.FC = () => {
             toggleFolder(folder.id);
           }}
           onContextMenu={e => openContextMenu(e, folder)}
-          style={{ paddingLeft: `${indentPadding}px` }}
-          className={`flex items-center justify-between pr-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer group select-none ${
+          className={`flex items-center justify-between pl-2 pr-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer group select-none border ${
             isRoot
               ? isSelected
                 ? isSecret
-                  ? 'bg-violet-950/60 text-violet-100 border border-violet-500/50 shadow-sm shadow-violet-950/40 mb-1'
-                  : 'bg-cyan-950/50 text-cyan-100 border border-cyan-500/50 shadow-sm shadow-cyan-950/40 mb-1'
-                : 'text-slate-300 hover:text-white bg-slate-900/40 hover:bg-slate-900/80 border border-slate-800/80 hover:border-slate-700/80 mb-1 font-semibold'
+                  ? 'bg-violet-50 text-violet-950 border-violet-300 dark:bg-violet-950/60 dark:text-violet-100 dark:border-violet-500/50 dark:shadow-sm dark:shadow-violet-950/40'
+                  : 'bg-blue-50 text-blue-950 border-blue-300 dark:bg-cyan-950/50 dark:text-cyan-100 dark:border-cyan-500/50 dark:shadow-sm dark:shadow-cyan-950/40'
+                : 'text-slate-800 hover:text-slate-950 bg-slate-50/90 hover:bg-slate-100 border-slate-200/90 hover:border-slate-300 font-semibold dark:text-slate-300 dark:hover:text-white dark:bg-slate-900/40 dark:hover:bg-slate-900/80 dark:border-slate-800/80 dark:hover:border-slate-700/80'
               : isSelected
               ? isSecret
-                ? 'bg-violet-600/20 text-white border border-violet-500/30 my-0.5'
-                : 'bg-blue-600/20 text-white border border-blue-500/30 my-0.5'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent my-0.5'
+                ? 'bg-violet-50 text-violet-950 border-violet-300 dark:bg-violet-600/20 dark:text-white dark:border-violet-500/30'
+                : 'bg-blue-50 text-blue-950 border-blue-300 dark:bg-blue-600/20 dark:text-white dark:border-blue-500/30'
+              : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100 border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900'
           }`}
         >
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -114,39 +131,39 @@ export const BookmarkSidebar: React.FC = () => {
                   e.stopPropagation();
                   toggleFolder(folder.id);
                 }}
-                className="p-0.5 text-slate-500 hover:text-slate-300"
+                className="w-4 h-4 flex items-center justify-center rounded text-slate-400 hover:text-slate-800 dark:text-slate-500 dark:hover:text-slate-300 shrink-0"
               >
                 {isExpanded ? (
-                  <ChevronDown className="w-3 h-3 text-blue-400" />
+                  <ChevronDown className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                 ) : (
                   <ChevronRight className="w-3 h-3" />
                 )}
               </span>
             ) : (
-              <span className="w-4" />
+              <span className="w-4 shrink-0" />
             )}
 
             {isLocked ? (
-              <Lock className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+              <Lock className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
             ) : isUnlockedSecret ? (
-              <LockOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <LockOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             ) : isRoot ? (
               isExpanded ? (
-                <FolderOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <FolderOpen className="w-3.5 h-3.5 text-blue-600 dark:text-cyan-400 shrink-0" />
               ) : (
-                <Folder className="w-3.5 h-3.5 text-cyan-500/80 group-hover:text-cyan-400 shrink-0" />
+                <Folder className="w-3.5 h-3.5 text-sky-600 group-hover:text-blue-600 dark:text-cyan-500/80 dark:group-hover:text-cyan-400 shrink-0" />
               )
             ) : isExpanded ? (
-              <FolderOpen className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <FolderOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
             ) : (
-              <Folder className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-400 shrink-0" />
+              <Folder className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-500 dark:text-slate-500 dark:group-hover:text-amber-400 shrink-0" />
             )}
 
             <span className="truncate">{folder.title}</span>
 
             {isRoot && (
-              <span className="text-[9px] uppercase px-1 py-0.2 rounded font-bold tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 shrink-0">
-                Root
+              <span className="text-[10px] font-semibold text-sky-700 dark:text-cyan-300 shrink-0">
+                · Root
               </span>
             )}
           </div>
@@ -161,7 +178,7 @@ export const BookmarkSidebar: React.FC = () => {
                       e.stopPropagation();
                       lockFolder(folder.id);
                     }}
-                    className="p-1 rounded text-emerald-400 hover:text-violet-300 hover:bg-slate-800 transition-colors"
+                    className="p-1 rounded text-emerald-600 hover:text-violet-700 hover:bg-slate-200/80 dark:text-emerald-400 dark:hover:text-violet-300 dark:hover:bg-slate-800 transition-colors"
                     title={`Lock secret folder "${folder.title}"`}
                   >
                     <Lock className="w-3 h-3" />
@@ -173,7 +190,7 @@ export const BookmarkSidebar: React.FC = () => {
                     e.stopPropagation();
                     openCreateFolderDialog(folder.id);
                   }}
-                  className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors"
+                  className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-cyan-300 dark:hover:bg-slate-800 transition-colors"
                   title={`Add subfolder to ${folder.title}`}
                 >
                   <FolderPlus className="w-3 h-3" />
@@ -185,7 +202,7 @@ export const BookmarkSidebar: React.FC = () => {
                       e.stopPropagation();
                       openDeleteDialog(folder);
                     }}
-                    className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                    className="p-1 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-slate-800 transition-colors"
                     title={`Delete root folder "${folder.title}"`}
                   >
                     <Trash2 className="w-3 h-3" />
@@ -195,10 +212,12 @@ export const BookmarkSidebar: React.FC = () => {
             )}
 
             {isLocked ? (
-              <span className="text-[10px] text-violet-400 font-medium">Locked</span>
+              <span className="text-[10px] text-violet-700 dark:text-violet-400 font-medium">
+                Locked
+              </span>
             ) : (
               folder.children && (
-                <span className="text-[10px] text-slate-500 group-hover:text-slate-400 font-normal">
+                <span className="text-[10px] tabular-nums text-slate-500 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-400 font-normal">
                   {folder.children.length}
                 </span>
               )
@@ -206,10 +225,12 @@ export const BookmarkSidebar: React.FC = () => {
           </div>
         </div>
 
-        {/* Nested Folders in Sidebar */}
+        {/* Nested Folders in Sidebar with aligned trunk line */}
         {isExpanded && !isLocked && subfolders.length > 0 && (
-          <div className="space-y-0.5 ml-1 border-l border-slate-800/60 pl-1 mb-1">
-            {subfolders.map((sf: any) => renderFolderNav(sf, depth + 1))}
+          <div className="relative ml-[15px] pt-0.5">
+            {subfolders.map((sf: any, idx: number) =>
+              renderFolderNav(sf, depth + 1, idx === subfolders.length - 1)
+            )}
           </div>
         )}
       </div>
@@ -219,11 +240,11 @@ export const BookmarkSidebar: React.FC = () => {
   return (
     <aside
       id="bookmark-sidebar"
-      className="w-64 border-r border-slate-800/80 bg-slate-950/90 flex flex-col shrink-0 h-[calc(100vh-3.5rem)] select-none"
+      className="w-64 border-r border-slate-200 bg-white dark:border-slate-800/80 dark:bg-slate-950/90 flex flex-col shrink-0 h-[calc(100vh-3.5rem)] select-none"
     >
       {/* Smart Filters (All, Favorites, Recent, Visited) */}
-      <div className="p-3 border-b border-slate-800/80 space-y-1">
-        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider px-2 block mb-1">
+      <div className="p-3 border-b border-slate-200 dark:border-slate-800/80 space-y-1">
+        <span className="text-[11px] font-semibold text-slate-500 tracking-wide px-2 block mb-1">
           Quick Views
         </span>
         {filters.map(item => {
@@ -237,10 +258,10 @@ export const BookmarkSidebar: React.FC = () => {
                 clearFocusedFolder();
                 setActiveFilter(item.id);
               }}
-              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
                 isActive
-                  ? 'bg-blue-600/20 text-blue-300 border border-blue-500/30 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent'
+                  ? 'bg-blue-50 text-blue-700 border-blue-200 font-semibold dark:bg-blue-600/20 dark:text-blue-300 dark:border-blue-500/30'
+                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100 border-transparent dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-900'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -249,8 +270,10 @@ export const BookmarkSidebar: React.FC = () => {
               </div>
               {item.badge !== undefined && (
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isActive ? 'bg-blue-500/30 text-blue-300' : 'bg-slate-900 text-slate-500'
+                  className={`text-[11px] tabular-nums font-medium ${
+                    isActive
+                      ? 'text-blue-700 dark:text-blue-300'
+                      : 'text-slate-500 dark:text-slate-500'
                   }`}
                 >
                   {item.badge}
@@ -262,16 +285,16 @@ export const BookmarkSidebar: React.FC = () => {
       </div>
 
       {/* Folders Section */}
-      <div className="flex-1 overflow-y-auto p-3 custom-scrollbar space-y-1">
-        <div className="flex items-center justify-between px-2 mb-2 pb-1 border-b border-slate-800/60">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+      <div className="flex-1 overflow-y-auto p-3 custom-scrollbar space-y-0.5">
+        <div className="flex items-center justify-between px-2 mb-2 pb-1.5 border-b border-slate-200 dark:border-slate-800/60">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tracking-wide">
             Folder Directory
           </span>
           <button
             id="sidebar-new-root-folder-btn"
             type="button"
             onClick={() => openCreateFolderDialog(null)}
-            className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 transition-all font-semibold"
+            className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 dark:text-cyan-400 dark:hover:text-cyan-300 dark:bg-cyan-500/10 dark:hover:bg-cyan-500/20 dark:border-cyan-500/30 transition-colors font-semibold"
             title="Add new root folder"
           >
             <FolderPlus className="w-3.5 h-3.5" />
@@ -282,34 +305,36 @@ export const BookmarkSidebar: React.FC = () => {
         {tree.length === 0 ? (
           <div className="p-4 text-center text-xs text-slate-500 italic">No folders created</div>
         ) : (
-          tree.map(rootNode => renderFolderNav(rootNode, 0))
+          tree.map((rootNode, idx) =>
+            renderFolderNav(rootNode, 0, idx === tree.length - 1)
+          )
         )}
       </div>
 
       {/* Footer shortcut info */}
-      <div className="p-3 border-t border-slate-800/80 bg-slate-950/60 text-[11px] text-slate-500 flex items-center justify-between">
-        <span className="flex items-center gap-1">
-          <kbd className="px-1 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-400 font-mono">
+      <div className="p-3 border-t border-slate-200 bg-slate-50/80 dark:border-slate-800/80 dark:bg-slate-950/60 text-[11px] text-slate-500 flex items-center justify-between">
+        <span className="flex items-center gap-1.5">
+          <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] text-slate-700 font-mono shadow-2xs dark:shadow-none dark:bg-slate-900 dark:border-slate-800 dark:text-slate-400">
             ⌘+⇧+B
           </kbd>
-          <span>Popup mode</span>
+          <span>Popup</span>
         </span>
         <div className="flex items-center gap-2">
           <button
             id="sidebar-footer-new-root-btn"
             type="button"
             onClick={() => openCreateFolderDialog(null)}
-            className="text-cyan-400 hover:text-cyan-300 font-medium text-[11px] flex items-center gap-1 hover:underline"
+            className="text-sky-700 hover:text-sky-800 dark:text-cyan-400 dark:hover:text-cyan-300 font-medium text-[11px] flex items-center gap-1 hover:underline"
             title="Create root folder"
           >
             <Layers className="w-3 h-3" />
             <span>+ Root</span>
           </button>
-          <span className="text-slate-700">•</span>
+          <span className="text-slate-300 dark:text-slate-700">·</span>
           <button
             type="button"
             onClick={() => openCreateFolderDialog(selectedFolderId)}
-            className="text-blue-400 hover:text-blue-300 font-medium text-[11px] flex items-center gap-1 hover:underline"
+            className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium text-[11px] flex items-center gap-1 hover:underline"
           >
             <FolderPlus className="w-3 h-3" />
             <span>+ Folder</span>

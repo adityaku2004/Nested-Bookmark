@@ -7,7 +7,6 @@ export const UnlockFolderDialog: React.FC = () => {
     folderToUnlock,
     closeUnlockDialog,
     unlockFolder,
-    theme,
   } = useBookmarks();
 
   const [password, setPassword] = useState('');
@@ -25,8 +24,6 @@ export const UnlockFolderDialog: React.FC = () => {
   }, [folderToUnlock]);
 
   if (!folderToUnlock) return null;
-
-  const isLight = theme === 'light';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +47,7 @@ export const UnlockFolderDialog: React.FC = () => {
   return (
     <div
       id="unlock-folder-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150"
       onClick={closeUnlockDialog}
     >
       <div
@@ -58,38 +55,22 @@ export const UnlockFolderDialog: React.FC = () => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="unlock-folder-title"
-        className={`w-full max-w-sm rounded-xl border p-6 shadow-2xl ${
-          isLight
-            ? 'border-slate-200 bg-white text-slate-900'
-            : 'border-violet-500/40 bg-slate-900/95 text-slate-100 shadow-violet-950/30'
-        }`}
+        className="w-full max-w-sm rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-900/15 dark:border-violet-500/40 dark:bg-slate-900/95 dark:text-slate-100 dark:shadow-violet-950/30 p-6"
         onClick={e => e.stopPropagation()}
       >
-        <div
-          className={`flex items-center justify-between pb-4 border-b mb-4 ${
-            isLight ? 'border-slate-200' : 'border-slate-800/80'
-          }`}
-        >
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800/80 mb-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${
-                isLight
-                  ? 'bg-violet-50 border-violet-200 text-violet-600'
-                  : 'bg-violet-500/15 border-violet-500/30 text-violet-400'
-              }`}
-            >
+            <div className="w-8 h-8 rounded-lg border bg-violet-50 border-violet-200 text-violet-600 dark:bg-violet-500/15 dark:border-violet-500/30 dark:text-violet-400 flex items-center justify-center shrink-0">
               <Lock className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <h2
                 id="unlock-folder-title"
-                className={`text-sm font-semibold truncate ${
-                  isLight ? 'text-slate-900' : 'text-white'
-                }`}
+                className="text-sm font-semibold truncate text-slate-900 dark:text-white"
               >
                 Unlock Secret Folder
               </h2>
-              <p className="text-xs text-slate-400 truncate">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 &ldquo;{folderToUnlock.title}&rdquo; is password-protected
               </p>
             </div>
@@ -98,7 +79,7 @@ export const UnlockFolderDialog: React.FC = () => {
             id="close-unlock-folder-btn"
             type="button"
             onClick={closeUnlockDialog}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+            className="p-1 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -109,9 +90,7 @@ export const UnlockFolderDialog: React.FC = () => {
           <div>
             <label
               htmlFor="unlock-folder-password-input"
-              className={`block text-xs font-medium mb-1.5 ${
-                isLight ? 'text-slate-700' : 'text-slate-300'
-              }`}
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
             >
               Enter Password
             </label>
@@ -127,17 +106,15 @@ export const UnlockFolderDialog: React.FC = () => {
                 placeholder="Folder password"
                 className={`w-full pl-3 pr-9 py-2 text-xs rounded-lg border focus:outline-none focus:ring-1 transition-colors ${
                   error
-                    ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
-                    : isLight
-                    ? 'border-slate-300 bg-slate-50 text-slate-900 focus:border-violet-500 focus:ring-violet-500'
-                    : 'border-slate-700 bg-slate-950/80 text-white placeholder-slate-500 focus:border-violet-500 focus:ring-violet-500'
+                    ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500 bg-white dark:bg-slate-950/80 text-slate-900 dark:text-white'
+                    : 'border-slate-300 bg-slate-50 text-slate-900 focus:bg-white focus:border-violet-500 focus:ring-violet-500 dark:border-slate-700 dark:bg-slate-950/80 dark:text-white dark:placeholder-slate-500'
                 }`}
                 autoFocus
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(prev => !prev)}
-                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-200 transition-colors"
+                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -147,7 +124,7 @@ export const UnlockFolderDialog: React.FC = () => {
             {error && (
               <p
                 id="unlock-folder-error"
-                className="mt-1.5 text-[11px] text-rose-400 flex items-center gap-1"
+                className="mt-1.5 text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1"
               >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{error}</span>
@@ -155,20 +132,12 @@ export const UnlockFolderDialog: React.FC = () => {
             )}
           </div>
 
-          <div
-            className={`flex items-center justify-end gap-2.5 pt-3 border-t ${
-              isLight ? 'border-slate-200' : 'border-slate-800/80'
-            }`}
-          >
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800/80">
             <button
               id="cancel-unlock-folder-btn"
               type="button"
               onClick={closeUnlockDialog}
-              className={`px-4 py-2 text-xs font-medium rounded-lg border transition-colors ${
-                isLight
-                  ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
-              }`}
+              className="px-4 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white transition-colors"
             >
               Cancel
             </button>
@@ -176,7 +145,7 @@ export const UnlockFolderDialog: React.FC = () => {
               id="submit-unlock-folder-btn"
               type="submit"
               disabled={verifying || !password}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white transition-colors shadow-sm shadow-violet-950/30 flex items-center gap-1.5"
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-violet-600 hover:bg-violet-700 dark:hover:bg-violet-500 disabled:opacity-50 text-white transition-colors shadow-xs flex items-center gap-1.5"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>{verifying ? 'Verifying...' : 'Unlock'}</span>

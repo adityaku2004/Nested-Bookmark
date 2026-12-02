@@ -23,7 +23,6 @@ export const CreateFolderDialog: React.FC = () => {
     createFolderParentId,
     createFolderInsertAfterId,
     createFolder,
-    theme,
   } = useBookmarks();
 
   const [folderName, setFolderName] = useState('');
@@ -38,7 +37,6 @@ export const CreateFolderDialog: React.FC = () => {
   const afterNode = createFolderInsertAfterId ? findNodeById(tree, createFolderInsertAfterId) : null;
   const isRootTarget = parentFolderId === null;
   const isSecret = folderType === 'secret';
-  const isLight = theme === 'light';
 
   const passwordsMismatch =
     isSecret && confirmPassword.length > 0 && password !== confirmPassword;
@@ -86,31 +84,23 @@ export const CreateFolderDialog: React.FC = () => {
   return (
     <div
       id="create-folder-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 dark:bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150"
       onClick={closeCreateFolderDialog}
     >
       <div
         id="create-folder-dialog"
         role="dialog"
         aria-modal="true"
-        className={`w-full max-w-md rounded-xl border p-6 shadow-2xl ${
-          isLight
-            ? 'border-slate-200 bg-white text-slate-900'
-            : 'border-slate-800 bg-slate-900/95 shadow-blue-950/20 text-slate-100'
-        }`}
+        className="w-full max-w-md rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-900/15 dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-blue-950/20 dark:text-slate-100 p-6"
         onClick={e => e.stopPropagation()}
       >
-        <div
-          className={`flex items-center justify-between pb-4 border-b mb-4 ${
-            isLight ? 'border-slate-200' : 'border-slate-800/80'
-          }`}
-        >
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800/80 mb-4">
           <div className="flex items-center gap-2.5">
             <div
               className={`w-8 h-8 rounded-lg border flex items-center justify-center ${
                 isSecret
-                  ? 'bg-violet-500/15 border-violet-500/30 text-violet-400'
-                  : 'bg-cyan-500/15 border-cyan-500/30 text-cyan-400'
+                  ? 'bg-violet-50 border-violet-200 text-violet-600 dark:bg-violet-500/15 dark:border-violet-500/30 dark:text-violet-400'
+                  : 'bg-sky-50 border-sky-200 text-sky-600 dark:bg-cyan-500/15 dark:border-cyan-500/30 dark:text-cyan-400'
               }`}
             >
               {isSecret ? (
@@ -122,11 +112,7 @@ export const CreateFolderDialog: React.FC = () => {
               )}
             </div>
             <div>
-              <h2
-                className={`text-sm font-semibold ${
-                  isLight ? 'text-slate-900' : 'text-white'
-                }`}
-              >
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                 {afterNode
                   ? 'Add Folder After Bookmark'
                   : isSecret
@@ -137,7 +123,7 @@ export const CreateFolderDialog: React.FC = () => {
                   ? 'New Root Folder'
                   : 'New Subfolder'}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isSecret
                   ? 'Protected with a password — contents stay hidden until unlocked'
                   : afterNode
@@ -152,7 +138,7 @@ export const CreateFolderDialog: React.FC = () => {
             id="close-create-folder-btn"
             type="button"
             onClick={closeCreateFolderDialog}
-            className="p-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+            className="p-1 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -160,20 +146,23 @@ export const CreateFolderDialog: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {afterNode && (
-            <div className="p-2.5 rounded-lg border border-cyan-500/30 bg-cyan-950/40 flex items-center justify-between gap-2 text-xs">
+            <div className="p-2.5 rounded-lg border border-sky-200 bg-sky-50 dark:border-cyan-500/30 dark:bg-cyan-950/40 flex items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <Bookmark className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span className="text-slate-300 truncate">
-                  Placing after <strong className="text-white font-medium">"{afterNode.title}"</strong>
+                <Bookmark className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400 shrink-0" />
+                <span className="text-slate-700 dark:text-slate-300 truncate">
+                  Placing after{' '}
+                  <strong className="text-slate-950 dark:text-white font-medium">
+                    &ldquo;{afterNode.title}&rdquo;
+                  </strong>
                 </span>
               </div>
-              <label className="flex items-center gap-1.5 cursor-pointer shrink-0 text-[11px] text-cyan-300 select-none">
+              <label className="flex items-center gap-1.5 cursor-pointer shrink-0 text-[11px] text-sky-700 dark:text-cyan-300 select-none">
                 <input
                   type="checkbox"
                   id="toggle-place-after-bookmark"
                   checked={placeAfterBookmark}
                   onChange={e => setPlaceAfterBookmark(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-900 text-cyan-500 focus:ring-0"
+                  className="rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-blue-600 focus:ring-0"
                 />
                 <span>Keep order</span>
               </label>
@@ -182,11 +171,7 @@ export const CreateFolderDialog: React.FC = () => {
 
           {/* Folder Type Selector: Normal vs Secret */}
           <div>
-            <label
-              className={`block text-xs font-medium mb-1.5 ${
-                isLight ? 'text-slate-700' : 'text-slate-300'
-              }`}
-            >
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               Folder Type
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -196,17 +181,13 @@ export const CreateFolderDialog: React.FC = () => {
                 onClick={() => setFolderType('normal')}
                 className={`flex items-start gap-2 p-2.5 rounded-lg border text-left transition-all ${
                   !isSecret
-                    ? isLight
-                      ? 'border-blue-500 bg-blue-50 text-blue-900 ring-1 ring-blue-500/30'
-                      : 'border-blue-500 bg-blue-600/20 text-white ring-1 ring-blue-500/30'
-                    : isLight
-                    ? 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    ? 'border-blue-500 bg-blue-50 text-blue-900 ring-1 ring-blue-500/30 dark:bg-blue-600/20 dark:text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
                 }`}
               >
                 <Folder
                   className={`w-4 h-4 mt-0.5 shrink-0 ${
-                    !isSecret ? 'text-blue-400' : 'text-slate-400'
+                    !isSecret ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'
                   }`}
                 />
                 <div className="min-w-0">
@@ -221,17 +202,13 @@ export const CreateFolderDialog: React.FC = () => {
                 onClick={() => setFolderType('secret')}
                 className={`flex items-start gap-2 p-2.5 rounded-lg border text-left transition-all ${
                   isSecret
-                    ? isLight
-                      ? 'border-violet-500 bg-violet-50 text-violet-900 ring-1 ring-violet-500/30'
-                      : 'border-violet-500 bg-violet-600/20 text-white ring-1 ring-violet-500/30'
-                    : isLight
-                    ? 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    ? 'border-violet-500 bg-violet-50 text-violet-900 ring-1 ring-violet-500/30 dark:bg-violet-600/20 dark:text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
                 }`}
               >
                 <Lock
                   className={`w-4 h-4 mt-0.5 shrink-0 ${
-                    isSecret ? 'text-violet-400' : 'text-slate-400'
+                    isSecret ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400'
                   }`}
                 />
                 <div className="min-w-0">
@@ -243,12 +220,8 @@ export const CreateFolderDialog: React.FC = () => {
           </div>
 
           <div>
-            <label
-              className={`block text-xs font-medium mb-1.5 ${
-                isLight ? 'text-slate-700' : 'text-slate-300'
-              }`}
-            >
-              Folder Name <span className="text-rose-400">*</span>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              Folder Name <span className="text-rose-500 dark:text-rose-400">*</span>
             </label>
             <input
               id="folder-name-input"
@@ -263,28 +236,20 @@ export const CreateFolderDialog: React.FC = () => {
               }
               value={folderName}
               onChange={e => setFolderName(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-800 bg-slate-950/80 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-slate-800 dark:bg-slate-950/80 dark:text-white dark:placeholder-slate-500 dark:focus:bg-slate-950 transition-colors"
               autoFocus
             />
           </div>
 
           {/* Required Password Fields for Secret Folder */}
           {isSecret && (
-            <div
-              className={`p-3 rounded-lg border space-y-3 animate-in fade-in duration-150 ${
-                isLight
-                  ? 'border-violet-200 bg-violet-50/70'
-                  : 'border-violet-500/30 bg-violet-950/20'
-              }`}
-            >
+            <div className="p-3 rounded-lg border border-violet-200 bg-violet-50/70 dark:border-violet-500/30 dark:bg-violet-950/20 space-y-3 animate-in fade-in duration-150">
               <div>
                 <label
                   htmlFor="secret-folder-password-input"
-                  className={`block text-xs font-medium mb-1 ${
-                    isLight ? 'text-violet-950' : 'text-violet-200'
-                  }`}
+                  className="block text-xs font-medium text-violet-950 dark:text-violet-200 mb-1"
                 >
-                  Folder Password <span className="text-rose-400">*</span>
+                  Folder Password <span className="text-rose-500 dark:text-rose-400">*</span>
                 </label>
                 <div className="relative">
                   <input
@@ -294,12 +259,12 @@ export const CreateFolderDialog: React.FC = () => {
                     placeholder="Enter a password to lock this folder"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    className="w-full pl-3 pr-9 py-2 text-xs rounded-lg border border-slate-800 bg-slate-950/80 text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-colors"
+                    className="w-full pl-3 pr-9 py-2 text-xs rounded-lg border border-slate-300 bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 dark:border-slate-800 dark:bg-slate-950/80 dark:text-white dark:placeholder-slate-500 transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(prev => !prev)}
-                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-200 transition-colors"
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -310,11 +275,9 @@ export const CreateFolderDialog: React.FC = () => {
               <div>
                 <label
                   htmlFor="secret-folder-confirm-password-input"
-                  className={`block text-xs font-medium mb-1 ${
-                    isLight ? 'text-violet-950' : 'text-violet-200'
-                  }`}
+                  className="block text-xs font-medium text-violet-950 dark:text-violet-200 mb-1"
                 >
-                  Confirm Password <span className="text-rose-400">*</span>
+                  Confirm Password <span className="text-rose-500 dark:text-rose-400">*</span>
                 </label>
                 <input
                   id="secret-folder-confirm-password-input"
@@ -323,14 +286,14 @@ export const CreateFolderDialog: React.FC = () => {
                   placeholder="Re-enter password"
                   value={confirmPassword}
                   onChange={e => setConfirmPassword(e.target.value)}
-                  className={`w-full px-3 py-2 text-xs rounded-lg border bg-slate-950/80 text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-colors ${
+                  className={`w-full px-3 py-2 text-xs rounded-lg border bg-white text-slate-900 placeholder-slate-400 dark:bg-slate-950/80 dark:text-white dark:placeholder-slate-500 focus:outline-none focus:ring-1 transition-colors ${
                     passwordsMismatch
                       ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
-                      : 'border-slate-800 focus:border-violet-500 focus:ring-violet-500'
+                      : 'border-slate-300 focus:border-violet-500 focus:ring-violet-500 dark:border-slate-800'
                   }`}
                 />
                 {passwordsMismatch && (
-                  <p className="mt-1 text-[11px] text-rose-400 flex items-center gap-1">
+                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     <span>Passwords do not match</span>
                   </p>
@@ -341,11 +304,7 @@ export const CreateFolderDialog: React.FC = () => {
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label
-                className={`block text-xs font-medium ${
-                  isLight ? 'text-slate-700' : 'text-slate-300'
-                }`}
-              >
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Placement Location
               </label>
               <button
@@ -353,8 +312,8 @@ export const CreateFolderDialog: React.FC = () => {
                 onClick={() => setParentFolderId(isRootTarget ? (tree[0]?.id || null) : null)}
                 className={`text-[11px] px-2 py-0.5 rounded transition-all font-medium flex items-center gap-1 ${
                   isRootTarget
-                    ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-                    : 'text-slate-400 hover:text-cyan-400 hover:bg-slate-800'
+                    ? 'bg-sky-50 text-sky-700 border border-sky-300 dark:bg-cyan-500/20 dark:text-cyan-400 dark:border-cyan-500/30'
+                    : 'text-slate-500 hover:text-sky-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-cyan-400 dark:hover:bg-slate-800'
                 }`}
               >
                 <Layers className="w-3 h-3" />
@@ -369,16 +328,12 @@ export const CreateFolderDialog: React.FC = () => {
             />
           </div>
 
-          <div
-            className={`flex items-center justify-end gap-2.5 pt-3 border-t ${
-              isLight ? 'border-slate-200' : 'border-slate-800/80'
-            }`}
-          >
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800/80">
             <button
               id="cancel-create-folder-btn"
               type="button"
               onClick={closeCreateFolderDialog}
-              className="px-4 py-2 text-xs font-medium rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
+              className="px-4 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white transition-colors"
             >
               Cancel
             </button>
@@ -386,10 +341,10 @@ export const CreateFolderDialog: React.FC = () => {
               id="submit-create-folder-btn"
               type="submit"
               disabled={submitting || !folderName.trim() || secretInvalid}
-              className={`px-4 py-2 text-xs font-medium rounded-lg disabled:opacity-50 text-white transition-colors shadow-sm flex items-center gap-1.5 ${
+              className={`px-4 py-2 text-xs font-medium rounded-lg disabled:opacity-50 text-white transition-colors shadow-xs flex items-center gap-1.5 ${
                 isSecret
-                  ? 'bg-violet-600 hover:bg-violet-500 shadow-violet-900/30'
-                  : 'bg-blue-600 hover:bg-blue-500 shadow-blue-900/30'
+                  ? 'bg-violet-600 hover:bg-violet-700 dark:hover:bg-violet-500'
+                  : 'bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500'
               }`}
             >
               {isSecret && <Lock className="w-3.5 h-3.5" />}

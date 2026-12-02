@@ -718,7 +718,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
                     id="popup-open-lock-folder-btn"
                     type="button"
                     onClick={() => lockFolder(selectedFolderNode.id)}
-                    className="text-[10px] font-medium text-violet-400 hover:text-violet-300 flex items-center gap-1"
+                    className={`text-[10px] font-medium flex items-center gap-1 ${
+                      isLight
+                        ? 'text-violet-700 hover:text-violet-900'
+                        : 'text-violet-400 hover:text-violet-300'
+                    }`}
                     title="Lock secret folder"
                   >
                     <Lock className="w-3 h-3" />
@@ -728,7 +732,9 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
                 <span
                   className={`text-[11px] tabular-nums ${
                     targetLockingFolder
-                      ? 'text-violet-400 font-medium'
+                      ? isLight
+                        ? 'text-violet-700 font-medium'
+                        : 'text-violet-400 font-medium'
                       : isLight
                       ? 'text-slate-500'
                       : 'text-slate-400'
@@ -1067,7 +1073,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
                     id="popup-save-lock-folder-btn"
                     type="button"
                     onClick={() => lockFolder(selectedFolderNode.id)}
-                    className="text-[10px] font-medium text-violet-400 hover:text-violet-300 flex items-center gap-0.5"
+                    className={`text-[10px] font-medium flex items-center gap-0.5 ${
+                      isLight
+                        ? 'text-violet-700 hover:text-violet-900'
+                        : 'text-violet-400 hover:text-violet-300'
+                    }`}
                     title="Lock secret folder"
                   >
                     <Lock className="w-2.5 h-2.5" />
@@ -1265,7 +1275,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
                     : 'bg-violet-950/25 border-violet-500/40'
                 }`}
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-400">
+                <div
+                  className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+                    isLight ? 'text-violet-700' : 'text-violet-400'
+                  }`}
+                >
                   <Lock className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
                     &ldquo;{targetLockingFolder.title}&rdquo; is locked — enter password to save here

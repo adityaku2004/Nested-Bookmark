@@ -2,7 +2,17 @@ import React from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { EmptyState } from '../EmptyState/EmptyState';
 import { getFaviconUrl, formatUrlPreview, isFolderLocked } from '../../utils/treeUtils';
-import { Globe, Folder, ExternalLink, MoreVertical, Copy, Star, FileText, Lock, LockOpen } from 'lucide-react';
+import {
+  Globe,
+  Folder,
+  ExternalLink,
+  MoreVertical,
+  Copy,
+  Star,
+  FileText,
+  Lock,
+  LockOpen,
+} from 'lucide-react';
 
 interface SearchResultsProps {
   onClose?: () => void;
@@ -31,12 +41,14 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
   // Highlight helper
   const highlightMatch = (text: string, query: string) => {
     if (!query.trim()) return text;
-    const parts = text.split(new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
+    const parts = text.split(
+      new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
+    );
     return parts.map((part, index) =>
       part.toLowerCase() === query.toLowerCase() ? (
         <mark
           key={index}
-          className="bg-blue-500/30 text-blue-300 font-semibold px-0.5 rounded"
+          className="bg-blue-100 text-blue-800 dark:bg-blue-500/30 dark:text-blue-300 font-semibold px-0.5 rounded"
         >
           {part}
         </mark>
@@ -48,10 +60,10 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
 
   return (
     <div id="search-results-panel" className="p-3 space-y-1.5 animate-in fade-in duration-100">
-      <div className="flex items-center justify-between px-2 py-1 text-xs text-slate-400 border-b border-slate-800/80 mb-2">
+      <div className="flex items-center justify-between px-2 py-1.5 text-xs text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800/80 mb-2">
         <span>
-          Found <strong className="text-white">{searchResults.length}</strong> results for "
-          <span className="text-blue-400">{searchQuery}</span>"
+          Found <strong className="text-slate-900 dark:text-white tabular-nums">{searchResults.length}</strong> results for &ldquo;
+          <span className="text-blue-600 dark:text-blue-400 font-medium">{searchQuery}</span>&rdquo;
         </span>
       </div>
 
@@ -75,18 +87,18 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                 }
               }}
               onContextMenu={e => openContextMenu(e, node)}
-              className="group flex items-center justify-between p-2 rounded-lg border border-slate-800/80 bg-slate-900/60 hover:bg-slate-800/80 hover:border-slate-700 transition-all cursor-pointer"
+              className="group flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:bg-slate-800/80 dark:hover:border-slate-700 transition-all cursor-pointer"
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-3">
                 {/* Icon */}
-                <div className="w-5 h-5 rounded bg-slate-800/80 flex items-center justify-center shrink-0">
+                <div className="w-6 h-6 rounded bg-slate-100 border border-slate-200/80 dark:bg-slate-800/80 dark:border-transparent flex items-center justify-center shrink-0">
                   {isLocked ? (
-                    <Lock className="w-3.5 h-3.5 text-violet-400" />
+                    <Lock className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                   ) : isFolder ? (
                     node.isSecret ? (
-                      <LockOpen className="w-3.5 h-3.5 text-emerald-400" />
+                      <LockOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     ) : (
-                      <Folder className="w-3.5 h-3.5 text-amber-400" />
+                      <Folder className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
                     )
                   ) : faviconSrc ? (
                     <img
@@ -96,19 +108,19 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <Globe className="w-3.5 h-3.5 text-blue-400" />
+                    <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   )}
                 </div>
 
                 {/* Title & Path */}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-white truncate">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                       {highlightMatch(node.title, searchQuery)}
                     </span>
                     {isLocked && (
-                      <span className="text-[10px] text-violet-400 font-medium shrink-0">
-                        Secret Folder (Locked)
+                      <span className="text-[10px] text-violet-700 dark:text-violet-400 font-medium shrink-0">
+                        · Secret Folder (Locked)
                       </span>
                     )}
                     {cleanUrl && (
@@ -117,13 +129,13 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                       </span>
                     )}
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate flex items-center gap-1">
-                    <Folder className="w-2.5 h-2.5 text-slate-500 shrink-0" />
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
+                    <Folder className="w-2.5 h-2.5 text-slate-400 dark:text-slate-500 shrink-0" />
                     <span>{highlightMatch(path, searchQuery)}</span>
                   </div>
                   {node.note && (
-                    <div className="text-[10px] text-amber-300/90 truncate flex items-center gap-1 mt-0.5">
-                      <FileText className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                    <div className="text-[10px] text-amber-800 dark:text-amber-300/90 truncate flex items-center gap-1 mt-0.5">
+                      <FileText className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>Note: {highlightMatch(node.note, searchQuery)}</span>
                     </div>
                   )}
@@ -140,8 +152,10 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                         e.stopPropagation();
                         openNoteDialog(node);
                       }}
-                      className={`p-1 rounded hover:bg-slate-700 transition-colors ${
-                        node.note ? 'text-amber-400' : 'text-slate-500 hover:text-amber-400'
+                      className={`p-1 rounded hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors ${
+                        node.note
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-slate-400 hover:text-amber-600 dark:text-slate-500 dark:hover:text-amber-400'
                       }`}
                       title={node.note ? 'Edit note' : 'Add note'}
                     >
@@ -154,12 +168,18 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                         e.stopPropagation();
                         toggleFavorite(node.id);
                       }}
-                      className={`p-1 rounded hover:bg-slate-700 transition-colors ${
-                        node.favorite ? 'text-amber-400' : 'text-slate-500 hover:text-slate-300'
+                      className={`p-1 rounded hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors ${
+                        node.favorite
+                          ? 'text-amber-500 dark:text-amber-400'
+                          : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'
                       }`}
                       title={node.favorite ? 'Favorited' : 'Favorite'}
                     >
-                      <Star className={`w-3.5 h-3.5 ${node.favorite ? 'fill-amber-400' : ''}`} />
+                      <Star
+                        className={`w-3.5 h-3.5 ${
+                          node.favorite ? 'fill-amber-500 dark:fill-amber-400' : ''
+                        }`}
+                      />
                     </button>
 
                     <button
@@ -168,7 +188,7 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                         e.stopPropagation();
                         openBookmark(node.url, true);
                       }}
-                      className="p-1 rounded text-slate-400 hover:text-cyan-400 hover:bg-slate-700 transition-colors"
+                      className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-cyan-400 dark:hover:bg-slate-700 transition-colors"
                       title="Open in new tab"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -183,7 +203,7 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                           addToast('URL copied', 'info');
                         }
                       }}
-                      className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-700 transition-colors hidden sm:inline-flex"
+                      className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-colors hidden sm:inline-flex"
                       title="Copy URL"
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -194,7 +214,7 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                 <button
                   type="button"
                   onClick={e => openContextMenu(e, node)}
-                  className="p-1 rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+                  className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-200/80 dark:text-slate-500 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-colors"
                   title="More actions"
                 >
                   <MoreVertical className="w-3.5 h-3.5" />

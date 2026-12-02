@@ -17,14 +17,17 @@ interface BookmarkItemProps {
   node: BookmarkNode;
   depth?: number;
   isSelected?: boolean;
+  isLast?: boolean;
 }
 
 export const BookmarkItem: React.FC<BookmarkItemProps> = ({
   node,
   depth = 0,
-  isSelected = false,
+  isSelected: propSelected = false,
+  isLast = true,
 }) => {
   const {
+    selectedNodeId,
     openBookmark,
     openContextMenu,
     openCreateFolderDialog,
@@ -37,12 +40,11 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
   } = useBookmarks();
 
   const [faviconError, setFaviconError] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState<'before' | 'after' | null>(null);
 
+  const isSelected = propSelected || selectedNodeId === node.id;
   const faviconSrc = getFaviconUrl(node.url, node.favicon);
   const cleanUrl = formatUrlPreview(node.url);
-  const indentPadding = Math.min(depth * 18 + 12, 180);
 
   // Handle Drag & Drop
   const handleDragStart = (e: React.DragEvent) => {
@@ -115,170 +117,198 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
 
   return (
     <div
-      id={`bookmark-item-${node.id}`}
-      draggable
-      onDragStart={handleDragStart}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleOnDrop}
-      onClick={handleClick}
-      onDoubleClick={handleDoubleClick}
-      onAuxClick={handleAuxClick}
-      onContextMenu={e => openContextMenu(e, node)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      style={{ paddingLeft: `${indentPadding}px` }}
-      className={`group relative flex items-center justify-between pr-3 py-1.5 rounded-lg text-xs transition-all select-none cursor-pointer border ${
-        isSelected
-          ? 'bg-blue-600/15 border-blue-500/40 text-white'
-          : 'border-transparent text-slate-300 hover:bg-slate-850/70 hover:text-slate-100'
-      } ${
-        isDropTarget === 'before'
-          ? 'border-t-2 border-t-blue-500'
-          : isDropTarget === 'after'
-          ? 'border-b-2 border-b-blue-500'
-          : ''
-      }`}
+      className={`relative w-full ${depth > 0 ? 'pl-4 py-[1px]' : 'py-[1px]'}`}
     >
-      {/* Left content: Drag handle, Favicon, Title, URL preview */}
-      <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
+      {/* Tree guide connectors when nested inside an expanded folder */}
+      {depth > 0 && (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 w-4 h-[17px] border-l-[1.5px] border-b-[1.5px] rounded-bl-md border-slate-300 dark:border-slate-700/80"
+          />
+          {!isLast && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-[11px] bottom-0 border-l-[1.5px] border-slate-300 dark:border-slate-700/80"
+            />
+          )}
+        </>
+      )}
+
+      <div
+        id={`bookmark-item-${node.id}`}
+        draggable
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleOnDrop}
+        onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
+        onAuxClick={handleAuxClick}
+        onContextMenu={e => openContextMenu(e, node)}
+        className={`group relative flex items-center justify-between pl-5 pr-3 py-1.5 rounded-lg text-xs transition-colors select-none cursor-pointer border ${
+          isSelected
+            ? 'bg-blue-50 border-blue-300 text-blue-950 dark:bg-blue-600/15 dark:border-blue-500/40 dark:text-white'
+            : 'border-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
+        } ${
+          isDropTarget === 'before'
+            ? 'border-t-2 border-t-blue-500'
+            : isDropTarget === 'after'
+            ? 'border-b-2 border-b-blue-500'
+            : ''
+        }`}
+      >
+        {/* Hover Drag handle */}
         <span
-          className="cursor-grab active:cursor-grabbing text-slate-600 hover:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+          className="absolute left-1 top-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-600 dark:text-slate-600 dark:hover:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
           title="Drag to move"
         >
           <GripVertical className="w-3.5 h-3.5" />
         </span>
 
-        {/* Favicon or fallback globe */}
-        <div className="w-4 h-4 shrink-0 flex items-center justify-center rounded overflow-hidden bg-slate-800/80">
-          {faviconSrc && !faviconError ? (
-            <img
-              src={faviconSrc}
-              alt=""
-              onError={() => setFaviconError(true)}
-              className="w-3.5 h-3.5 object-contain"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <Globe className="w-3.5 h-3.5 text-blue-400/80" />
+        {/* Left content: Favicon, Title, URL preview */}
+        <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
+          {/* Favicon or fallback globe */}
+          <div className="w-4 h-4 shrink-0 flex items-center justify-center rounded overflow-hidden bg-slate-100 border border-slate-200/80 dark:bg-slate-800/80 dark:border-transparent">
+            {faviconSrc && !faviconError ? (
+              <img
+                src={faviconSrc}
+                alt=""
+                onError={() => setFaviconError(true)}
+                className="w-3.5 h-3.5 object-contain"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400/80" />
+            )}
+          </div>
+
+          {/* Title & optional URL preview */}
+          <span
+            className={`font-medium truncate ${
+              isSelected
+                ? 'text-blue-950 dark:text-white'
+                : 'text-slate-800 group-hover:text-slate-950 dark:text-slate-200 dark:group-hover:text-white'
+            }`}
+          >
+            {node.title}
+          </span>
+
+          {cleanUrl && (
+            <span className="text-[11px] text-slate-500 truncate hidden md:inline group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-400 max-w-[180px]">
+              {cleanUrl}
+            </span>
+          )}
+
+          {/* Note indicator */}
+          {node.note && (
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                openNoteDialog(node);
+              }}
+              className="hidden sm:flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 dark:text-amber-300 dark:border-amber-500/30 transition-colors shrink-0 max-w-[140px] truncate"
+              title={`Note: ${node.note}\nClick to view/edit`}
+            >
+              <FileText className="w-2.5 h-2.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="truncate">{node.note}</span>
+            </button>
           )}
         </div>
 
-        {/* Title & optional URL preview */}
-        <span className="font-medium truncate text-slate-200 group-hover:text-white">
-          {node.title}
-        </span>
-
-        {cleanUrl && (
-          <span className="text-[11px] text-slate-500 truncate hidden md:inline group-hover:text-slate-400 max-w-[180px]">
-            {cleanUrl}
-          </span>
-        )}
-
-        {/* Note indicator badge */}
-        {node.note && (
+        {/* Right actions: Note, Favorite toggle, Copy, Open, Context Menu trigger */}
+        <div className="flex items-center gap-1 shrink-0">
+          {/* Note Action button */}
           <button
+            id={`note-btn-${node.id}`}
             type="button"
             onClick={e => {
               e.stopPropagation();
               openNoteDialog(node);
             }}
-            className="hidden sm:flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors shrink-0 max-w-[140px] truncate"
-            title={`Note: ${node.note}\nClick to view/edit`}
+            className={`p-1 rounded transition-colors ${
+              node.note
+                ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-100/80 dark:text-amber-400 dark:hover:text-amber-300 dark:hover:bg-amber-500/20'
+                : 'text-slate-400 opacity-0 group-hover:opacity-100 hover:text-amber-600 hover:bg-slate-200/80 dark:text-slate-500 dark:hover:text-amber-400 dark:hover:bg-slate-700/60'
+            }`}
+            title={node.note ? 'Edit note' : 'Add note to this link'}
           >
-            <FileText className="w-2.5 h-2.5 shrink-0 text-amber-400" />
-            <span className="truncate">{node.note}</span>
+            <FileText className="w-3.5 h-3.5" />
           </button>
-        )}
-      </div>
 
-      {/* Right actions: Note, Favorite toggle, Copy, Open, Context Menu trigger */}
-      <div className="flex items-center gap-1 shrink-0">
-        {/* Note Action button */}
-        <button
-          id={`note-btn-${node.id}`}
-          type="button"
-          onClick={e => {
-            e.stopPropagation();
-            openNoteDialog(node);
-          }}
-          className={`p-1 rounded transition-colors ${
-            node.note
-              ? 'text-amber-400 hover:text-amber-300 hover:bg-amber-500/20'
-              : 'text-slate-500 opacity-0 group-hover:opacity-100 hover:text-amber-400 hover:bg-slate-700/60'
-          }`}
-          title={node.note ? 'Edit note' : 'Add note to this link'}
-        >
-          <FileText className="w-3.5 h-3.5" />
-        </button>
+          {/* Favorite Star */}
+          <button
+            id={`fav-btn-${node.id}`}
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              toggleFavorite(node.id);
+            }}
+            className={`p-1 rounded hover:bg-slate-200/80 dark:hover:bg-slate-700/60 transition-colors ${
+              node.favorite
+                ? 'text-amber-500 dark:text-amber-400'
+                : 'text-slate-400 opacity-0 group-hover:opacity-100 hover:text-slate-700 dark:text-slate-600 dark:hover:text-slate-300'
+            }`}
+            title={node.favorite ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            <Star
+              className={`w-3.5 h-3.5 ${
+                node.favorite ? 'fill-amber-500 dark:fill-amber-400' : ''
+              }`}
+            />
+          </button>
 
-        {/* Favorite Star */}
-        <button
-          id={`fav-btn-${node.id}`}
-          type="button"
-          onClick={e => {
-            e.stopPropagation();
-            toggleFavorite(node.id);
-          }}
-          className={`p-1 rounded hover:bg-slate-700/60 transition-colors ${
-            node.favorite
-              ? 'text-amber-400'
-              : 'text-slate-600 opacity-0 group-hover:opacity-100 hover:text-slate-300'
-          }`}
-          title={node.favorite ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          <Star className={`w-3.5 h-3.5 ${node.favorite ? 'fill-amber-400' : ''}`} />
-        </button>
+          {/* Quick Open in new tab */}
+          <button
+            id={`open-tab-btn-${node.id}`}
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              openBookmark(node.url, true);
+            }}
+            className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-cyan-400 dark:hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all"
+            title="Open in new tab"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+          </button>
 
-        {/* Quick Open in new tab */}
-        <button
-          id={`open-tab-btn-${node.id}`}
-          type="button"
-          onClick={e => {
-            e.stopPropagation();
-            openBookmark(node.url, true);
-          }}
-          className="p-1 rounded text-slate-400 hover:text-cyan-400 hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all"
-          title="Open in new tab"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-        </button>
+          {/* Quick copy URL */}
+          <button
+            id={`copy-url-btn-${node.id}`}
+            type="button"
+            onClick={handleCopyUrl}
+            className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all hidden sm:inline-flex"
+            title="Copy URL"
+          >
+            <Copy className="w-3.5 h-3.5" />
+          </button>
 
-        {/* Quick copy URL */}
-        <button
-          id={`copy-url-btn-${node.id}`}
-          type="button"
-          onClick={handleCopyUrl}
-          className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all hidden sm:inline-flex"
-          title="Copy URL"
-        >
-          <Copy className="w-3.5 h-3.5" />
-        </button>
+          {/* Quick add folder after this bookmark */}
+          <button
+            id={`add-folder-after-btn-${node.id}`}
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              openCreateFolderDialog(node.parentId, node.id);
+            }}
+            className="p-1 rounded text-slate-500 hover:text-sky-700 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-cyan-300 dark:hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all hidden sm:inline-flex"
+            title="Add folder after this bookmark"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
+          </button>
 
-        {/* Quick add folder after this bookmark */}
-        <button
-          id={`add-folder-after-btn-${node.id}`}
-          type="button"
-          onClick={e => {
-            e.stopPropagation();
-            openCreateFolderDialog(node.parentId, node.id);
-          }}
-          className="p-1 rounded text-slate-400 hover:text-cyan-300 hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all hidden sm:inline-flex"
-          title="Add folder after this bookmark"
-        >
-          <FolderPlus className="w-3.5 h-3.5" />
-        </button>
-
-        {/* Context menu button */}
-        <button
-          id={`ctx-trigger-${node.id}`}
-          type="button"
-          onClick={e => openContextMenu(e, node)}
-          className="p-1 rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700/60 transition-colors"
-          title="More options"
-        >
-          <MoreVertical className="w-3.5 h-3.5" />
-        </button>
+          {/* Context menu button */}
+          <button
+            id={`ctx-trigger-${node.id}`}
+            type="button"
+            onClick={e => openContextMenu(e, node)}
+            className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-200/80 dark:text-slate-500 dark:hover:text-slate-200 dark:hover:bg-slate-700/60 transition-colors"
+            title="More options"
+          >
+            <MoreVertical className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );
