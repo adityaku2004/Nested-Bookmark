@@ -17,8 +17,6 @@ export const BookmarkHeader: React.FC = () => {
   const {
     openAddBookmarkDialog,
     openCreateFolderDialog,
-    viewMode,
-    setViewMode,
     browserTarget,
     setBrowserTarget,
     resetToMockDefaults,
@@ -65,35 +63,8 @@ export const BookmarkHeader: React.FC = () => {
         <SearchBar />
       </div>
 
-      {/* Action Buttons & View Toggles */}
+      {/* Action Buttons */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* View Toggle: Manager vs Popup Simulator */}
-        <div className="hidden sm:flex items-center bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-lg p-0.5 text-[11px]">
-          <button
-            id="view-mode-manager-btn"
-            type="button"
-            onClick={() => setViewMode('manager')}
-            className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 ${
-              viewMode === 'manager'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-blue-600 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            Manager View
-          </button>
-          <button
-            id="view-mode-popup-btn"
-            type="button"
-            onClick={() => setViewMode('popup')}
-            className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 ${
-              viewMode === 'popup'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-blue-600 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            Extension Popup
-          </button>
-        </div>
 
         {/* Add Bookmark */}
         <button
@@ -185,43 +156,6 @@ export const BookmarkHeader: React.FC = () => {
                       {target}
                     </button>
                   ))}
-                </div>
-              </div>
-
-              {/* View switch on mobile */}
-              <div className="pb-2 border-b border-slate-200 dark:border-slate-800 mb-2.5 sm:hidden">
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tracking-wide block mb-1.5">
-                  Active View
-                </span>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('manager');
-                      setSettingsOpen(false);
-                    }}
-                    className={`flex-1 py-1 rounded text-center text-[11px] font-medium ${
-                      viewMode === 'manager'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    Manager View
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('popup');
-                      setSettingsOpen(false);
-                    }}
-                    className={`flex-1 py-1 rounded text-center text-[11px] font-medium ${
-                      viewMode === 'popup'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    Popup View
-                  </button>
                 </div>
               </div>
 

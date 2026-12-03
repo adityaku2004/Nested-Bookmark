@@ -6,7 +6,6 @@ import {
   ContextMenuState,
   DragItem,
   DropTarget,
-  ExtensionViewMode,
   BrowserTarget,
 } from '../types/bookmark';
 import { bookmarkService } from '../services/bookmarkService';
@@ -53,15 +52,11 @@ interface BookmarkContextType {
   setFocusedFolderId: (id: string | null) => void;
   clearFocusedFolder: () => void;
 
-  // Extension Context & Views
-  viewMode: ExtensionViewMode;
-  setViewMode: (mode: ExtensionViewMode) => void;
+  // Extension Context
   browserTarget: BrowserTarget;
   setBrowserTarget: (target: BrowserTarget) => void;
   resetToMockDefaults: () => void;
   isIncognito: boolean;
-  simulatedIncognito: boolean;
-  setSimulatedIncognito: (val: boolean) => void;
 
   // CRUD Operations
   createBookmark: (parentId: string | null, title: string, url: string, favicon?: string, note?: string) => Promise<BookmarkNode | null>;
@@ -183,7 +178,6 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       window.history.replaceState({}, '', url.toString());
     }
   }, []);
-  const [viewMode, setViewMode] = useState<ExtensionViewMode>('manager');
   const [browserTarget, setBrowserTargetState] = useState<BrowserTarget>(bookmarkService.getActiveTarget());
   const [extensionIncognito, setExtensionIncognito] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -194,8 +188,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     }
     return false;
   });
-  const [simulatedIncognito, setSimulatedIncognito] = useState<boolean>(false);
-  const isIncognito = extensionIncognito || simulatedIncognito;
+  const isIncognito = extensionIncognito;
 
   // Detect Incognito / Private Window context accurately even in spanning mode
   useEffect(() => {
@@ -1266,13 +1259,6 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         closeUnlockDialog();
       }
 
-      // Ctrl/Cmd + Shift + B -> Toggle view mode or open manager
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'b') {
-        e.preventDefault();
-        setViewMode(prev => (prev === 'manager' ? 'popup' : 'manager'));
-        addToast('Toggled Bookmark Manager / Extension Popup preview', 'info');
-      }
-
       // Ctrl/Cmd + Shift + D -> Quick Add Bookmark Dialog
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
@@ -1318,14 +1304,10 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       focusedFolderId,
       setFocusedFolderId,
       clearFocusedFolder,
-      viewMode,
-      setViewMode,
       browserTarget,
       setBrowserTarget,
       resetToMockDefaults,
       isIncognito,
-      simulatedIncognito,
-      setSimulatedIncognito,
       createBookmark,
       createFolder,
       renameNode,
@@ -1397,13 +1379,10 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       activeFilter,
       focusedFolderId,
       clearFocusedFolder,
-      viewMode,
       browserTarget,
       setBrowserTarget,
       resetToMockDefaults,
       isIncognito,
-      simulatedIncognito,
-      setSimulatedIncognito,
       createBookmark,
       createFolder,
       renameNode,

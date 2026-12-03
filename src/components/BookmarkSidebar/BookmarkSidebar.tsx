@@ -315,9 +315,9 @@ export const BookmarkSidebar: React.FC = () => {
       <div className="p-3 border-t border-slate-200 bg-slate-50/80 dark:border-slate-800/80 dark:bg-slate-950/60 text-[11px] text-slate-500 flex items-center justify-between">
         <span className="flex items-center gap-1.5">
           <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] text-slate-700 font-mono shadow-2xs dark:shadow-none dark:bg-slate-900 dark:border-slate-800 dark:text-slate-400">
-            ⌘+⇧+B
+            ⌘+⇧+D
           </kbd>
-          <span>Popup</span>
+          <span>Quick Add</span>
         </span>
         <div className="flex items-center gap-2">
           <button

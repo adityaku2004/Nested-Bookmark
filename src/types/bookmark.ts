@@ -64,6 +64,4 @@ export interface DropTarget {
   position: DropPosition;
 }
 
-export type ExtensionViewMode = 'manager' | 'popup';
-
 export type BrowserTarget = 'chrome' | 'firefox' | 'mock';

@@ -45,30 +45,6 @@ type PopupTab = 'save' | 'open';
 
 const LAST_FOLDER_STORAGE_KEY = 'bookmark_manager_last_folder_id';
 
-// Pre-configured popular simulator pages for user to test extension behavior in web preview
-const PRESET_PAGES = [
-  {
-    title: 'React – The library for web and native user interfaces',
-    url: 'https://react.dev/',
-    favicon: 'https://react.dev/favicon.ico',
-  },
-  {
-    title: 'TypeScript: The starting point for learning TypeScript',
-    url: 'https://www.typescriptlang.org/',
-    favicon: 'https://www.typescriptlang.org/favicon-32x32.png',
-  },
-  {
-    title: 'Vite | Next Generation Frontend Tooling',
-    url: 'https://vite.dev/',
-    favicon: 'https://vite.dev/logo.svg',
-  },
-  {
-    title: 'Tailwind CSS - Rapidly build modern websites without ever leaving your HTML',
-    url: 'https://tailwindcss.com/',
-    favicon: 'https://tailwindcss.com/favicons/favicon.ico',
-  },
-];
-
 export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> = ({
   pageTitle: propTitle,
   pageUrl: propUrl,
@@ -86,32 +62,23 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     updateBookmarkNote,
     moveNode,
     setSelectedFolderId,
-    setViewMode,
     theme,
     toggleTheme,
     isIncognito,
-    simulatedIncognito,
-    setSimulatedIncognito,
     openAllFolderTabs,
   } = useBookmarks();
-
-  const hasExtensionTabsApi =
-    typeof window !== 'undefined' &&
-    Boolean(window.chrome?.tabs?.query || window.browser?.tabs?.query);
 
   // Popup sub-view: Save current tab OR Open all tabs in a folder
   const [activeTab, setActiveTab] = useState<PopupTab>('save');
   const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(false);
 
-  // Active page state (defaults to prop or first preset when not inside extension)
-  const [selectedPresetIdx, setSelectedPresetIdx] = useState(0);
-  const activePreset = PRESET_PAGES[selectedPresetIdx];
-
-  const [title, setTitle] = useState(propTitle || activePreset.title);
-  const [url, setUrl] = useState(propUrl || activePreset.url);
-  const [activeFavicon, setActiveFavicon] = useState<string | undefined>(
-    propFavicon || (!hasExtensionTabsApi ? activePreset.favicon : undefined)
+  const [title, setTitle] = useState(
+    propTitle || (typeof document !== 'undefined' ? document.title : '') || 'New Bookmark'
   );
+  const [url, setUrl] = useState(
+    propUrl || (typeof window !== 'undefined' ? window.location.href : 'https://example.com')
+  );
+  const [activeFavicon, setActiveFavicon] = useState<string | undefined>(propFavicon);
   const [activeWindowId, setActiveWindowId] = useState<number | undefined>(undefined);
   const [note, setNote] = useState('');
 
@@ -197,8 +164,15 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
         });
         return;
       }
+
+      const targetUrl = new URL(window.location.href);
+      if (targetUrl.pathname.endsWith('popup.html')) {
+        targetUrl.pathname = targetUrl.pathname.replace(/popup\.html$/, 'index.html');
+      }
+      targetUrl.hash = '';
+      targetUrl.searchParams.delete('mode');
+      window.location.href = targetUrl.toString();
     }
-    setViewMode('manager');
   };
 
   // Inline Quick Folder Creation (Normal or Secret)
@@ -263,16 +237,6 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     if (targetLockingFolder) return [];
     return collectFolderBookmarks(selectedFolderNode, includeSubfolders, unlockedFolderIds);
   }, [selectedFolderNode, includeSubfolders, targetLockingFolder, unlockedFolderIds]);
-
-  const handleSelectPreset = (idx: number) => {
-    setSelectedPresetIdx(idx);
-    const p = PRESET_PAGES[idx];
-    setTitle(p.title);
-    setUrl(p.url);
-    setActiveFavicon(p.favicon);
-    setNote('');
-    setIsSaved(false);
-  };
 
   const handleQuickCreateFolder = async () => {
     if (!newFolderName.trim()) {
@@ -388,7 +352,7 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
         return;
       }
 
-      // Standalone Web / Simulator: open the folder contents view in a new browser tab
+      // Standalone Web: open the folder contents view in a new browser tab
       const targetUrl = new URL(window.location.href);
       if (targetUrl.pathname.endsWith('popup.html')) {
         targetUrl.pathname = targetUrl.pathname.replace(/popup\.html$/, 'index.html');
@@ -571,65 +535,6 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
           <span>Open Folder Tabs</span>
         </button>
       </div>
-
-      {/* Simulator Toolbar (Only visible in web preview mode outside real browser extension) */}
-      {!hasExtensionTabsApi && (
-        <div
-          className={`mb-3 p-2 rounded-lg border text-[11px] ${
-            isLight
-              ? 'bg-slate-50 border-slate-200'
-              : 'bg-slate-950/60 border-slate-800/80'
-          }`}
-        >
-          <div className="flex items-center justify-between mb-1.5">
-            <span
-              className={`text-[10px] font-semibold uppercase tracking-wider ${
-                isLight ? 'text-slate-500' : 'text-slate-400'
-              }`}
-            >
-              Simulate Browser Tab
-            </span>
-            <button
-              id="popup-sim-incognito-toggle"
-              type="button"
-              onClick={() => setSimulatedIncognito(!simulatedIncognito)}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
-                simulatedIncognito
-                  ? isLight
-                    ? 'bg-violet-600 text-white border-violet-600'
-                    : 'bg-violet-600/30 text-violet-200 border-violet-500/50'
-                  : isLight
-                  ? 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
-              }`}
-              title="Toggle simulated Incognito / Private browsing mode"
-            >
-              <Shield className="w-3 h-3" />
-              <span>{simulatedIncognito ? 'Incognito On' : 'Incognito Off'}</span>
-            </button>
-          </div>
-          {activeTab === 'save' && (
-            <div className="flex flex-wrap gap-1">
-              {PRESET_PAGES.map((p, idx) => (
-                <button
-                  key={p.url}
-                  type="button"
-                  onClick={() => handleSelectPreset(idx)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
-                    selectedPresetIdx === idx && !isSaved
-                      ? 'bg-blue-600 text-white'
-                      : isLight
-                      ? 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      : 'bg-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {p.title.split(' ')[0]}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {activeTab === 'open' ? (
         /* OPEN ALL FOLDER TABS VIEW */
