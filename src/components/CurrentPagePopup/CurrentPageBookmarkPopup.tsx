@@ -411,18 +411,26 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
         } mb-3`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <div
-            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-              isIncognito
-                ? isLight
-                  ? 'bg-violet-50 border border-violet-200 text-violet-600'
-                  : 'bg-violet-500/20 border border-violet-500/40 text-violet-300'
-                : isLight
-                ? 'bg-blue-50 border border-blue-200 text-blue-600'
-                : 'bg-blue-600/20 border border-blue-500/40 text-blue-400'
-            }`}
-          >
-            {isIncognito ? <Shield className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+          <div className="relative shrink-0">
+            <img
+              src="./icons/Icon.png"
+              alt="Bookmark Extension"
+              className={`w-7 h-7 rounded-lg object-cover border ${
+                isIncognito
+                  ? 'border-violet-500/70'
+                  : isLight
+                  ? 'border-slate-200'
+                  : 'border-slate-700/80'
+              }`}
+            />
+            {isIncognito && (
+              <span
+                className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-violet-600 border border-white dark:border-slate-900 flex items-center justify-center text-white"
+                title="Incognito / Private Window"
+              >
+                <Shield className="w-2 h-2" />
+              </span>
+            )}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">

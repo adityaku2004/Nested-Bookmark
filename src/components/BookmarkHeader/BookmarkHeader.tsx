@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { SearchBar } from '../BookmarkSearch/SearchBar';
 import {
-  Bookmark,
   BookmarkPlus,
   FolderPlus,
   SlidersHorizontal,
@@ -37,9 +36,11 @@ export const BookmarkHeader: React.FC = () => {
     >
       {/* Brand & Target Browser */}
       <div className="flex items-center gap-3 shrink-0">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-600 p-0.5 shadow-sm shadow-blue-600/20 flex items-center justify-center shrink-0">
-          <Bookmark className="w-4 h-4 text-white fill-white/30" />
-        </div>
+        <img
+          src="./icons/Icon.png"
+          alt="Bookmark Manager"
+          className="w-8 h-8 rounded-lg object-cover shadow-sm shadow-blue-600/20 border border-slate-200 dark:border-slate-700/80 shrink-0"
+        />
         <div className="hidden sm:block">
           <div className="flex items-center gap-2">
             <h1 className="text-xs font-bold text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
