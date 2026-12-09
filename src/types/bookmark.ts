@@ -1,5 +1,88 @@
 export type BookmarkNodeType = 'folder' | 'bookmark';
 export type FolderType = 'normal' | 'secret';
+export type StorageEngineMode = 'auto' | 'indexeddb';
+export type StorageBackendId = 'chrome' | 'firefox' | 'indexeddb';
+
+export interface FolderKdfMetadata {
+  algorithm: 'PBKDF2';
+  hash: 'SHA-256';
+  iterations: number;
+  salt: string;
+  verifier: string;
+}
+
+export interface EncryptedPayload {
+  iv: string;
+  ciphertext: string;
+  updatedAt: number;
+}
+
+export type CustomMetadataMap = Record<string, string | number | boolean>;
+
+export interface FolderRecord {
+  id: string;
+  title: string;
+  parentId: string | null;
+  order: number;
+  createdAt: number;
+  updatedAt: number;
+  isSecret?: boolean;
+  kdf?: FolderKdfMetadata;
+  encryptedPayload?: EncryptedPayload;
+  customMeta?: CustomMetadataMap;
+}
+
+export interface LinkRecord {
+  id: string;
+  title: string;
+  url: string;
+  favicon?: string;
+  parentId: string | null;
+  order: number;
+  tags: string[];
+  note?: string;
+  noteUpdatedAt?: number;
+  favorite: boolean;
+  visitCount: number;
+  createdAt: number;
+  updatedAt: number;
+  customMeta?: CustomMetadataMap;
+}
+
+export interface ExtensionSettings {
+  theme: 'dark' | 'light';
+  autoLockMinutes: number;
+  lastSelectedFolderId?: string | null;
+  storagePreference?: StorageEngineMode;
+}
+
+export interface IndependentBookmarkDatabase {
+  schemaVersion: 2;
+  createdAt: number;
+  updatedAt: number;
+  folders: Record<string, FolderRecord>;
+  links: Record<string, LinkRecord>;
+  settings: ExtensionSettings;
+}
+
+export interface BookmarkBackupEnvelope {
+  format: 'independent-bookmark-vault';
+  schemaVersion: 2;
+  exportedAt: string;
+  database: IndependentBookmarkDatabase;
+}
+
+export interface StorageStats {
+  activeBackend: StorageBackendId;
+  backendLabel: string;
+  offloadedToIndexedDB: boolean;
+  storagePreference: StorageEngineMode;
+  estimatedBytes: number;
+  totalFolders: number;
+  totalPublicLinks: number;
+  totalSecretFolders: number;
+  unlockedSecretFolders: number;
+}
 
 export interface BookmarkNode {
   id: string;
@@ -13,11 +96,12 @@ export interface BookmarkNode {
   dateModified?: number;
   favorite?: boolean;
   visitCount?: number;
+  tags?: string[];
   note?: string;
   noteModified?: number;
+  customMeta?: CustomMetadataMap;
   isSecret?: boolean;
-  passwordHash?: string;
-  passwordSalt?: string;
+  kdf?: FolderKdfMetadata;
 }
 
 export type SidebarFilter = 'all' | 'favorites' | 'recent' | 'visited';
@@ -63,5 +147,3 @@ export interface DropTarget {
   id: string;
   position: DropPosition;
 }
-
-export type BrowserTarget = 'chrome' | 'firefox' | 'mock';

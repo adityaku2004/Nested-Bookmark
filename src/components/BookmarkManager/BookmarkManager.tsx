@@ -13,6 +13,7 @@ import { ConfirmDeleteDialog } from '../Dialogs/ConfirmDeleteDialog';
 import { RenameDialog } from '../Dialogs/RenameDialog';
 import { NoteDialog } from '../Dialogs/NoteDialog';
 import { UnlockFolderDialog } from '../Dialogs/UnlockFolderDialog';
+import { VaultSettingsDialog } from '../Dialogs/VaultSettingsDialog';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
 import { ToastContainer } from '../Toast/ToastContainer';
 import {
@@ -321,6 +322,7 @@ export const BookmarkManager: React.FC = () => {
       <RenameDialog />
       <NoteDialog />
       <UnlockFolderDialog />
+      <VaultSettingsDialog />
 
       {/* Global Right Click Context Menu */}
       <ContextMenu />

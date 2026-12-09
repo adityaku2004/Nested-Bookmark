@@ -95,7 +95,7 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    openBookmark(node.url, true);
+    openBookmark(node.url, true, node.id);
   };
 
   const handleAuxClick = (e: React.MouseEvent) => {
@@ -103,7 +103,7 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
     if (e.button === 1) {
       e.preventDefault();
       e.stopPropagation();
-      openBookmark(node.url, true);
+      openBookmark(node.url, true, node.id);
     }
   };
 
@@ -200,6 +200,12 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
             </span>
           )}
 
+          {node.tags && node.tags.length > 0 && (
+            <span className="hidden lg:inline text-[10px] font-mono text-cyan-700/80 dark:text-cyan-400/80 truncate max-w-[160px]">
+              {node.tags.slice(0, 3).map(t => `#${t}`).join(' · ')}
+            </span>
+          )}
+
           {/* Note indicator */}
           {node.note && (
             <button
@@ -265,7 +271,7 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
             type="button"
             onClick={e => {
               e.stopPropagation();
-              openBookmark(node.url, true);
+              openBookmark(node.url, true, node.id);
             }}
             className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-cyan-400 dark:hover:bg-slate-700/60 opacity-0 group-hover:opacity-100 transition-all"
             title="Open in new tab"

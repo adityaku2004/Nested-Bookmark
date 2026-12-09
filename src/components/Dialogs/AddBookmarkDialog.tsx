@@ -2,7 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import { FolderSelector } from '../FolderSelector/FolderSelector';
 import { findDefaultWritableFolderId, getLockingAncestor } from '../../utils/treeUtils';
-import { Bookmark, Globe, X } from 'lucide-react';
+import { Bookmark, Globe, Hash, X } from 'lucide-react';
+
+function parseTagsInput(raw: string): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const part of raw.split(',')) {
+    const clean = part.trim().replace(/^#/, '');
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      tags.push(clean);
+    }
+  }
+  return tags;
+}
 
 export const AddBookmarkDialog: React.FC = () => {
   const {
@@ -10,6 +25,7 @@ export const AddBookmarkDialog: React.FC = () => {
     closeAddBookmarkDialog,
     tree,
     addBookmarkParentId,
+    addBookmarkPrefill,
     createBookmark,
     unlockedFolderIds,
     openUnlockDialog,
@@ -17,20 +33,22 @@ export const AddBookmarkDialog: React.FC = () => {
 
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
+  const [tagsInput, setTagsInput] = useState('');
   const [note, setNote] = useState('');
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (isAddBookmarkOpen) {
-      setTitle('');
-      setUrl('');
+      setTitle(addBookmarkPrefill?.title || '');
+      setUrl(addBookmarkPrefill?.url || '');
+      setTagsInput('');
       setNote('');
       setSelectedFolderId(
         addBookmarkParentId || findDefaultWritableFolderId(tree, unlockedFolderIds)
       );
     }
-  }, [isAddBookmarkOpen, addBookmarkParentId, tree, unlockedFolderIds]);
+  }, [isAddBookmarkOpen, addBookmarkParentId, addBookmarkPrefill, tree, unlockedFolderIds]);
 
   if (!isAddBookmarkOpen) return null;
 
@@ -52,6 +70,7 @@ export const AddBookmarkDialog: React.FC = () => {
     }
 
     const finalTitle = title.trim() || finalUrl;
+    const parsedTags = parseTagsInput(tagsInput);
 
     setSubmitting(true);
     const result = await createBookmark(
@@ -59,7 +78,8 @@ export const AddBookmarkDialog: React.FC = () => {
       finalTitle,
       finalUrl,
       undefined,
-      note.trim() || undefined
+      note.trim() || undefined,
+      parsedTags.length > 0 ? parsedTags : undefined
     );
     setSubmitting(false);
 
@@ -91,7 +111,7 @@ export const AddBookmarkDialog: React.FC = () => {
                 Add Bookmark
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Save a new link to your bookmark tree
+                Save a new link to your independent vault
               </p>
             </div>
           </div>
@@ -137,6 +157,24 @@ export const AddBookmarkDialog: React.FC = () => {
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-slate-800 dark:bg-slate-950/80 dark:text-white dark:placeholder-slate-500 dark:focus:bg-slate-950 transition-colors"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <Hash className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
+                <span>Tags (optional)</span>
+              </span>
+              <span className="text-[11px] text-slate-500 font-normal">Comma-separated</span>
+            </label>
+            <input
+              id="bookmark-tags-input"
+              type="text"
+              placeholder="e.g. react, docs, frontend"
+              value={tagsInput}
+              onChange={e => setTagsInput(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-slate-800 dark:bg-slate-950/80 dark:text-white dark:placeholder-slate-500 dark:focus:bg-slate-950 transition-colors"
+            />
           </div>
 
           <div>

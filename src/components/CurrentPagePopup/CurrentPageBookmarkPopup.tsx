@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { BookmarkNode, FolderType } from '../../types/bookmark';
 import { useBookmarks } from '../../contexts/BookmarkContext';
+import { browserTabService } from '../../services/browserTabService';
 import { FolderSelector } from '../FolderSelector/FolderSelector';
 import {
   getNodePath,
@@ -31,6 +32,7 @@ import {
   Eye,
   EyeOff,
   Folder,
+  Hash,
 } from 'lucide-react';
 
 interface CurrentPageBookmarkPopupProps {
@@ -43,7 +45,20 @@ interface CurrentPageBookmarkPopupProps {
 
 type PopupTab = 'save' | 'open';
 
-const LAST_FOLDER_STORAGE_KEY = 'bookmark_manager_last_folder_id';
+function parseTagsInput(raw: string): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const part of raw.split(',')) {
+    const clean = part.trim().replace(/^#/, '');
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      tags.push(clean);
+    }
+  }
+  return tags;
+}
 
 export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> = ({
   pageTitle: propTitle,
@@ -60,8 +75,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     createBookmark,
     createFolder,
     updateBookmarkNote,
+    updateBookmarkTags,
     moveNode,
     setSelectedFolderId,
+    lastPopupFolderId,
+    setLastPopupFolderId,
     theme,
     toggleTheme,
     isIncognito,
@@ -81,98 +99,61 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
   const [activeFavicon, setActiveFavicon] = useState<string | undefined>(propFavicon);
   const [activeWindowId, setActiveWindowId] = useState<number | undefined>(undefined);
   const [note, setNote] = useState('');
+  const [tagsInput, setTagsInput] = useState('');
 
-  // Target folder state (validated against active tree across Mock / Chrome / Firefox)
-  const [targetFolderId, setTargetFolderId] = useState<string | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem(LAST_FOLDER_STORAGE_KEY);
-        if (saved) return saved;
-      } catch {
-        // Ignore storage error
-      }
-    }
-    return null;
-  });
+  // Target folder state (validated against active independent DB tree)
+  const [targetFolderId, setTargetFolderId] = useState<string | null>(() => lastPopupFolderId);
 
-  // Ensure targetFolderId always points to an existing folder in the loaded tree
+  // Ensure targetFolderId resolves cleanly to last remembered folder or default writable folder
   useEffect(() => {
     if (tree.length === 0) return;
-    const valid = targetFolderId ? findNodeById(tree, targetFolderId) : null;
-    if (!valid || valid.type !== 'folder') {
-      const fallback = findDefaultWritableFolderId(tree, unlockedFolderIds);
-      if (fallback) {
-        setTargetFolderId(fallback);
+    const currentValid = targetFolderId ? findNodeById(tree, targetFolderId) : null;
+    if (currentValid && currentValid.type === 'folder') return;
+
+    if (lastPopupFolderId) {
+      const remembered = findNodeById(tree, lastPopupFolderId);
+      if (remembered && remembered.type === 'folder') {
+        setTargetFolderId(remembered.id);
+        return;
       }
     }
-  }, [tree, targetFolderId, unlockedFolderIds]);
+
+    const fallback = findDefaultWritableFolderId(tree, unlockedFolderIds);
+    if (fallback) {
+      setTargetFolderId(fallback);
+    }
+  }, [tree, targetFolderId, lastPopupFolderId, unlockedFolderIds]);
 
   const handleSelectTargetFolder = (folderId: string | null) => {
     setTargetFolderId(folderId);
     if (folderId) {
-      try {
-        localStorage.setItem(LAST_FOLDER_STORAGE_KEY, folderId);
-      } catch {
-        // Ignore storage error
-      }
+      setLastPopupFolderId(folderId);
     }
   };
 
-  // Query actual browser tab if running as loaded extension (works in both Normal and Incognito windows)
+  // Query active browser tab via unified tab service (works in Normal & Incognito windows)
   useEffect(() => {
-    const fetchActiveTab = async () => {
-      try {
-        const browserApi = window.browser?.tabs;
-        const chromeApi = window.chrome?.tabs;
-
-        if (browserApi?.query) {
-          const tabs = await browserApi.query({ active: true, currentWindow: true });
-          const active = tabs?.[0];
-          if (active) {
-            if (active.title) setTitle(active.title);
-            if (active.url) setUrl(active.url);
-            if (active.favIconUrl) setActiveFavicon(active.favIconUrl);
-            if (typeof active.windowId === 'number') setActiveWindowId(active.windowId);
-          }
-        } else if (chromeApi?.query) {
-          chromeApi.query({ active: true, currentWindow: true }, tabs => {
-            if (window.chrome?.runtime?.lastError) return;
-            const active = tabs?.[0];
-            if (active) {
-              if (active.title) setTitle(active.title);
-              if (active.url) setUrl(active.url);
-              if (active.favIconUrl) setActiveFavicon(active.favIconUrl);
-              if (typeof active.windowId === 'number') setActiveWindowId(active.windowId);
-            }
-          });
-        }
-      } catch (e) {
-        console.warn('Active tab query not available:', e);
-      }
+    let cancelled = false;
+    browserTabService
+      .getActiveTab()
+      .then(active => {
+        if (cancelled || !active) return;
+        if (active.title) setTitle(active.title);
+        if (active.url) setUrl(active.url);
+        if (active.favicon) setActiveFavicon(active.favicon);
+        if (typeof active.windowId === 'number') setActiveWindowId(active.windowId);
+      })
+      .catch(() => {
+        // Ignore outside browser extension popup context
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchActiveTab();
   }, []);
 
   const handleReturnToManager = () => {
-    if (typeof window !== 'undefined') {
-      const runtimeApi = window.chrome?.runtime || window.browser?.runtime;
-      const tabsApi = window.chrome?.tabs || window.browser?.tabs;
-      if (runtimeApi?.getURL && tabsApi?.create) {
-        tabsApi.create({
-          url: runtimeApi.getURL('index.html'),
-          windowId: activeWindowId,
-        });
-        return;
-      }
-
-      const targetUrl = new URL(window.location.href);
-      if (targetUrl.pathname.endsWith('popup.html')) {
-        targetUrl.pathname = targetUrl.pathname.replace(/popup\.html$/, 'index.html');
-      }
-      targetUrl.hash = '';
-      targetUrl.searchParams.delete('mode');
-      window.location.href = targetUrl.toString();
-    }
+    browserTabService.openExtensionPage('index.html', activeWindowId);
+    if (onClose) onClose();
   };
 
   // Inline Quick Folder Creation (Normal or Secret)
@@ -213,6 +194,9 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
   useEffect(() => {
     if (existingBookmark?.note) {
       setNote(existingBookmark.note);
+    }
+    if (existingBookmark?.tags?.length) {
+      setTagsInput(existingBookmark.tags.join(', '));
     }
   }, [existingBookmark]);
 
@@ -303,9 +287,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
 
     setSubmitting(true);
     let savedNode: BookmarkNode | null = null;
+    const parsedTags = parseTagsInput(tagsInput);
 
     if (existingBookmark) {
       await updateBookmarkNote(existingBookmark.id, note.trim());
+      await updateBookmarkTags(existingBookmark.id, parsedTags);
       if (existingBookmark.parentId !== resolvedFolderId) {
         await moveNode(existingBookmark.id, resolvedFolderId);
       }
@@ -316,7 +302,8 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
         title.trim() || url,
         url.trim(),
         activeFavicon,
-        note.trim() || undefined
+        note.trim() || undefined,
+        parsedTags.length > 0 ? parsedTags : undefined
       );
     }
     setSubmitting(false);
@@ -335,43 +322,11 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
       setSelectedFolderId(destFolderId);
     }
 
-    if (typeof window !== 'undefined') {
-      const runtimeApi = window.chrome?.runtime || window.browser?.runtime;
-      const tabsApi = window.chrome?.tabs || window.browser?.tabs;
-      const query = destFolderId
-        ? `?folderId=${encodeURIComponent(destFolderId)}&view=folder`
-        : '';
+    const relativePath = destFolderId
+      ? `index.html?folderId=${encodeURIComponent(destFolderId)}&view=folder`
+      : 'index.html';
 
-      if (runtimeApi?.getURL && tabsApi?.create) {
-        tabsApi.create({
-          url: runtimeApi.getURL(`index.html${query}`),
-          windowId: activeWindowId,
-        });
-        if (onOpenFolder && destFolderId) onOpenFolder(destFolderId);
-        if (onClose) onClose();
-        return;
-      }
-
-      // Standalone Web: open the folder contents view in a new browser tab
-      const targetUrl = new URL(window.location.href);
-      if (targetUrl.pathname.endsWith('popup.html')) {
-        targetUrl.pathname = targetUrl.pathname.replace(/popup\.html$/, 'index.html');
-      }
-      targetUrl.hash = '';
-      targetUrl.searchParams.delete('mode');
-      if (destFolderId) {
-        targetUrl.searchParams.set('folderId', destFolderId);
-        targetUrl.searchParams.set('view', 'folder');
-      }
-
-      const anchor = document.createElement('a');
-      anchor.href = targetUrl.toString();
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-    }
+    browserTabService.openExtensionPage(relativePath, activeWindowId);
 
     if (onOpenFolder && destFolderId) onOpenFolder(destFolderId);
     if (onClose) onClose();
@@ -942,6 +897,33 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
               </span>
             </div>
           )}
+
+          {/* Tags Input */}
+          <div>
+            <label
+              className={`text-[11px] font-semibold mb-1 flex items-center justify-between ${
+                isLight ? 'text-slate-700' : 'text-slate-300'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <Hash className="w-3 h-3 text-cyan-500" />
+                <span>Tags (optional)</span>
+              </span>
+              <span className="text-[10px] font-normal text-slate-500">Comma-separated</span>
+            </label>
+            <input
+              id="popup-tags-input"
+              type="text"
+              value={tagsInput}
+              onChange={e => setTagsInput(e.target.value)}
+              placeholder="e.g. docs, typescript, reference"
+              className={`w-full px-2.5 py-1.5 text-xs rounded-lg border transition-colors ${
+                isLight
+                  ? 'border-slate-300 bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-500'
+                  : 'border-slate-700 bg-slate-950/80 text-white placeholder-slate-500 focus:border-blue-500'
+              }`}
+            />
+          </div>
 
           {/* Note Input */}
           <div>

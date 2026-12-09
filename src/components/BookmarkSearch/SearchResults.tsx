@@ -83,7 +83,7 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                 if (isLocked) {
                   openUnlockDialog(node);
                 } else if (!isFolder) {
-                  openBookmark(node.url, false);
+                  openBookmark(node.url, true, node.id);
                 }
               }}
               onContextMenu={e => openContextMenu(e, node)}
@@ -133,6 +133,16 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                     <Folder className="w-2.5 h-2.5 text-slate-400 dark:text-slate-500 shrink-0" />
                     <span>{highlightMatch(path, searchQuery)}</span>
                   </div>
+                  {node.tags && node.tags.length > 0 && (
+                    <div className="text-[10px] font-mono text-cyan-700 dark:text-cyan-400 truncate mt-0.5">
+                      {node.tags.map((t, idx) => (
+                        <React.Fragment key={t}>
+                          {idx > 0 && ' · '}
+                          #{highlightMatch(t, searchQuery)}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  )}
                   {node.note && (
                     <div className="text-[10px] text-amber-800 dark:text-amber-300/90 truncate flex items-center gap-1 mt-0.5">
                       <FileText className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -186,7 +196,7 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                       type="button"
                       onClick={e => {
                         e.stopPropagation();
-                        openBookmark(node.url, true);
+                        openBookmark(node.url, true, node.id);
                       }}
                       className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-200/80 dark:text-slate-400 dark:hover:text-cyan-400 dark:hover:bg-slate-700 transition-colors"
                       title="Open in new tab"

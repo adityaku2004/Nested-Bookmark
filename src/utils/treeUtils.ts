@@ -226,7 +226,7 @@ export function normalizeBookmarkUrl(url?: string): string | null {
 }
 
 /**
- * Pick a valid writable default folder ID across Mock, Chrome, and Firefox trees.
+ * Pick a valid writable default folder ID across independent vault folders.
  * Prefers unlocked normal folders.
  */
 export function findDefaultWritableFolderId(
@@ -242,11 +242,7 @@ export function findDefaultWritableFolderId(
   const pool = accessible.length > 0 ? accessible : folders;
 
   const preferred = pool.find(
-    f =>
-      f.id === 'folder-react' ||
-      f.id === '1' ||
-      f.id === 'toolbar_____' ||
-      f.id === 'root-bookmarks'
+    f => f.id === 'folder-react' || f.id === 'root-bookmarks'
   );
   if (preferred) return preferred.id;
 
@@ -280,7 +276,7 @@ export function flattenBookmarks(
 }
 
 /**
- * Search the tree recursively by query (matching title, URL, note, or parent folder title).
+ * Search the tree recursively by query (matching title, URL, note, tags, custom metadata, or parent folder title).
  * Never searches inside locked secret folders when unlockedFolderIds is provided.
  */
 export function searchTree(
@@ -293,14 +289,24 @@ export function searchTree(
 
   const results: { node: BookmarkNode; path: string }[] = [];
 
+  function matchesCustomMeta(meta?: Record<string, string | number | boolean>): boolean {
+    if (!meta) return false;
+    return Object.entries(meta).some(
+      ([k, v]) =>
+        k.toLowerCase().includes(cleanQuery) ||
+        String(v).toLowerCase().includes(cleanQuery)
+    );
+  }
+
   function traverse(items: BookmarkNode[], parentPath: string) {
     for (const item of items) {
       const currentPath = parentPath ? `${parentPath} / ${item.title}` : item.title;
       const titleMatch = item.title.toLowerCase().includes(cleanQuery);
+      const metaMatch = matchesCustomMeta(item.customMeta);
 
       if (item.type === 'folder') {
-        if (titleMatch) {
-          results.push({ node: item, path: parentPath || 'Bookmarks' });
+        if (titleMatch || metaMatch) {
+          results.push({ node: item, path: parentPath || 'Root' });
         }
         if (unlockedFolderIds && isFolderLocked(item, unlockedFolderIds)) {
           continue;
@@ -312,9 +318,12 @@ export function searchTree(
         const urlMatch = item.url ? item.url.toLowerCase().includes(cleanQuery) : false;
         const pathMatch = parentPath.toLowerCase().includes(cleanQuery);
         const noteMatch = item.note ? item.note.toLowerCase().includes(cleanQuery) : false;
+        const tagMatch = item.tags
+          ? item.tags.some(t => t.toLowerCase().includes(cleanQuery))
+          : false;
 
-        if (titleMatch || urlMatch || pathMatch || noteMatch) {
-          results.push({ node: item, path: parentPath || 'Bookmarks' });
+        if (titleMatch || urlMatch || pathMatch || noteMatch || tagMatch || metaMatch) {
+          results.push({ node: item, path: parentPath || 'Root' });
         }
       }
     }

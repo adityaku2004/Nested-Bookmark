@@ -90,13 +90,21 @@ function extensionDistPlugin(): Plugin {
           dirName: 'chrome-dist',
           manifest: (() => {
             const { browser_specific_settings: _ignored, ...chromeManifest } = sharedManifest;
-            return chromeManifest;
+            return {
+              ...chromeManifest,
+              background: {
+                service_worker: 'background.js',
+              },
+            };
           })(),
         },
         {
           dirName: 'firefox-dist',
           manifest: {
             ...sharedManifest,
+            background: {
+              scripts: ['background.js'],
+            },
             browser_specific_settings: {
               ...(sharedManifest.browser_specific_settings || {}),
               gecko: {

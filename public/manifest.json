@@ -2,13 +2,13 @@
   "manifest_version": 3,
   "name": "Cross-Browser Bookmark Manager",
   "version": "1.0.0",
-  "description": "Cross-browser bookmark manager extension for Chrome and Firefox with multiple root directories, folder tab launching, link notes, and incognito mode support.",
+  "description": "Independent cross-browser bookmark vault for Chrome and Firefox with AES-GCM encrypted private folders, tags, notes, JSON backup, and incognito support.",
   "incognito": "spanning",
   "permissions": [
-    "bookmarks",
     "storage",
     "tabs",
-    "activeTab"
+    "activeTab",
+    "contextMenus"
   ],
   "action": {
     "default_popup": "popup.html",
