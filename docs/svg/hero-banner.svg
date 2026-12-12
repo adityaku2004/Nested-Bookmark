@@ -79,11 +79,11 @@
     </circle>
     <text x="397" y="21" class="label" fill="#e2e8f0">PBKDF2 + AES-GCM</text>
 
-    <rect x="570" width="154" height="34" rx="8" fill="#0f172a" stroke="#1e293b" />
+    <rect x="570" width="166" height="34" rx="8" fill="#0f172a" stroke="#1e293b" />
     <circle cx="588" cy="17" r="5" fill="#06b6d4">
       <animate attributeName="opacity" values="0.5;1;0.5" dur="1.8s" repeatCount="indefinite" />
     </circle>
-    <text x="601" y="21" class="label" fill="#e2e8f0">Bulk Tag Engine</text>
+    <text x="601" y="21" class="label" fill="#e2e8f0">Import &amp; Export</text>
   </g>
 
   <!-- Live status line bottom left -->

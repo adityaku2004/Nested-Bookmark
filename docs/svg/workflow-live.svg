@@ -174,9 +174,9 @@
     <text x="48" y="31" text-anchor="middle" class="stepPill">STEP 04</text>
     <text x="90" y="31" class="mono" fill="#34d399">Cross-Browser</text>
 
-    <text x="16" y="64" class="cardTitle">Isolated Vault &amp; Build</text>
-    <text x="16" y="82" class="cardBody">Persists via unified Storage</text>
-    <text x="16" y="97" class="cardBody">Provider + JSON export/restore.</text>
+    <text x="16" y="64" class="cardTitle">Isolated Vault &amp; I/O</text>
+    <text x="16" y="82" class="cardBody">Persists via StorageProvider with</text>
+    <text x="16" y="97" class="cardBody">Import + Secret-Safe Export.</text>
 
     <!-- Dual Dist Boxes -->
     <rect x="16" y="114" width="198" height="128" rx="8" fill="#090d16" stroke="#1e293b" />
@@ -187,9 +187,9 @@
     <text x="40" y="180" class="mono" fill="#fb923c">firefox-dist/ (MV3 + .xpi)</text>
 
     <rect x="28" y="198" width="174" height="30" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.45" />
-    <text x="115" y="217" text-anchor="middle" class="mono" fill="#7dd3fc">JSON Backup &lt;-&gt; Restore</text>
+    <text x="115" y="217" text-anchor="middle" class="mono" fill="#7dd3fc">HTML / JSON / .enc.json</text>
 
-    <text x="16" y="266" class="mono" fill="#64748b">+ Zero native bookmark touch</text>
+    <text x="16" y="266" class="mono" fill="#64748b">+ Clean empty vault start</text>
     <text x="16" y="280" class="mono" fill="#64748b">+ IndexedDB &gt;3.5MB overflow</text>
   </g>
 
