@@ -13,6 +13,18 @@ export interface WebExtWindow {
   incognito?: boolean;
 }
 
+export interface NativeWebExtBookmarkTreeNode {
+  id: string;
+  parentId?: string;
+  index?: number;
+  url?: string;
+  title: string;
+  dateAdded?: number;
+  dateGroupModified?: number;
+  type?: 'bookmark' | 'folder' | 'separator';
+  children?: NativeWebExtBookmarkTreeNode[];
+}
+
 export {};
 
 declare global {
@@ -46,6 +58,23 @@ declare global {
         create(createProperties: Record<string, any>, callback?: () => void): void;
         removeAll(callback?: () => void): void;
       };
+      permissions?: {
+        contains(
+          permissions: { permissions?: string[]; origins?: string[] },
+          callback?: (result: boolean) => void
+        ): Promise<boolean> | void;
+        request(
+          permissions: { permissions?: string[]; origins?: string[] },
+          callback?: (granted: boolean) => void
+        ): Promise<boolean> | void;
+        remove?(
+          permissions: { permissions?: string[]; origins?: string[] },
+          callback?: (removed: boolean) => void
+        ): Promise<boolean> | void;
+      };
+      bookmarks?: {
+        getTree(callback?: (results: NativeWebExtBookmarkTreeNode[]) => void): Promise<NativeWebExtBookmarkTreeNode[]> | void;
+      };
     };
     browser?: {
       storage?: {
@@ -73,6 +102,14 @@ declare global {
       contextMenus?: {
         create(createProperties: Record<string, any>): void;
         removeAll(): Promise<void>;
+      };
+      permissions?: {
+        contains(permissions: { permissions?: string[]; origins?: string[] }): Promise<boolean>;
+        request(permissions: { permissions?: string[]; origins?: string[] }): Promise<boolean>;
+        remove?(permissions: { permissions?: string[]; origins?: string[] }): Promise<boolean>;
+      };
+      bookmarks?: {
+        getTree(): Promise<NativeWebExtBookmarkTreeNode[]>;
       };
     };
   }

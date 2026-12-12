@@ -15,6 +15,7 @@ import { NoteDialog } from '../Dialogs/NoteDialog';
 import { UnlockFolderDialog } from '../Dialogs/UnlockFolderDialog';
 import { BulkTagDialog } from '../Dialogs/BulkTagDialog';
 import { VaultSettingsDialog } from '../Dialogs/VaultSettingsDialog';
+import { ImportBookmarksDialog } from '../Import/ImportBookmarksDialog';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
 import { ToastContainer } from '../Toast/ToastContainer';
 import {
@@ -37,6 +38,7 @@ import {
   Hash,
   CheckSquare,
   X,
+  Download,
 } from 'lucide-react';
 
 export const BookmarkManager: React.FC = () => {
@@ -56,6 +58,7 @@ export const BookmarkManager: React.FC = () => {
     openAddBookmarkDialog,
     openCreateFolderDialog,
     openBulkTagDialog,
+    openImportModal,
     selectedBookmarkIds,
     selectBookmarks,
     clearBookmarkSelection,
@@ -213,6 +216,17 @@ export const BookmarkManager: React.FC = () => {
                       </span>
                     </button>
                   )}
+
+                  <button
+                    id="subheader-import-bookmarks-btn"
+                    type="button"
+                    onClick={openImportModal}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    title="Import bookmarks from Firefox, Chrome, or HTML file"
+                  >
+                    <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span className="hidden lg:inline">Import</span>
+                  </button>
 
                   <button
                     id="subheader-bulk-tags-btn"
@@ -396,6 +410,7 @@ export const BookmarkManager: React.FC = () => {
       <BulkTagDialog />
       <UnlockFolderDialog />
       <VaultSettingsDialog />
+      <ImportBookmarksDialog />
 
       {/* Global Right Click Context Menu */}
       <ContextMenu />

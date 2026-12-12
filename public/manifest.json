@@ -10,6 +10,9 @@
     "activeTab",
     "contextMenus"
   ],
+  "optional_permissions": [
+    "bookmarks"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Cross-Browser Bookmark Manager",

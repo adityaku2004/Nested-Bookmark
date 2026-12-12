@@ -21,6 +21,12 @@ import {
 import { bookmarkService } from '../services/bookmarkService';
 import { browserTabService } from '../services/browserTabService';
 import {
+  ImportDestinationConfig,
+  ImportExecutionResult,
+  ImportPreviewSummary,
+  ImportProgressState,
+} from '../services/import/importTypes';
+import {
   findNodeById,
   searchTree,
   isDescendant,
@@ -77,6 +83,12 @@ interface BookmarkContextType {
     rawJson: string,
     mode: 'replace' | 'merge'
   ) => Promise<{ foldersImported: number; linksImported: number }>;
+  getVaultNormalizedUrls: () => Promise<Set<string>>;
+  executeBrowserBookmarkImport: (
+    preview: ImportPreviewSummary,
+    destination: ImportDestinationConfig,
+    onProgress?: (progress: ImportProgressState) => void
+  ) => Promise<ImportExecutionResult>;
 
   // CRUD Operations
   createBookmark: (
@@ -186,6 +198,11 @@ interface BookmarkContextType {
   isVaultSettingsOpen: boolean;
   openVaultSettingsDialog: () => void;
   closeVaultSettingsDialog: () => void;
+
+  // Browser Bookmark Import Wizard Dialog
+  isImportModalOpen: boolean;
+  openImportModal: () => void;
+  closeImportModal: () => void;
 
   // Private Folder Lock / Unlock & Auto-Lock
   unlockedFolderIds: Set<string>;
@@ -337,6 +354,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [nodeToEditNote, setNodeToEditNote] = useState<BookmarkNode | null>(null);
   const [isBulkTagOpen, setIsBulkTagOpen] = useState<boolean>(false);
   const [isVaultSettingsOpen, setIsVaultSettingsOpen] = useState<boolean>(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState<boolean>(false);
 
   // Multi-select bookmark state
@@ -557,6 +575,43 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       await refreshTree();
       addToast(
         `Imported ${result.foldersImported} folder${result.foldersImported === 1 ? '' : 's'} and ${result.linksImported} link${result.linksImported === 1 ? '' : 's'}`,
+        'success'
+      );
+      return result;
+    },
+    [refreshTree, addToast]
+  );
+
+  const getVaultNormalizedUrls = useCallback(async () => {
+    return bookmarkService.getExistingAccessibleNormalizedUrls();
+  }, []);
+
+  const executeBrowserBookmarkImport = useCallback(
+    async (
+      preview: ImportPreviewSummary,
+      destination: ImportDestinationConfig,
+      onProgress?: (progress: ImportProgressState) => void
+    ): Promise<ImportExecutionResult> => {
+      const result = await bookmarkService.importExternalBookmarks(
+        preview,
+        destination,
+        onProgress
+      );
+      await refreshTree();
+      if (result.destinationFolderId) {
+        const destId = result.destinationFolderId;
+        setSelectedFolderId(destId);
+        setExpandedFolderIds(prev => {
+          if (prev.has(destId)) return prev;
+          const next = new Set(prev);
+          next.add(destId);
+          return next;
+        });
+      }
+      addToast(
+        `Imported ${result.bookmarksImported} bookmark${
+          result.bookmarksImported === 1 ? '' : 's'
+        } into ${result.destinationPathLabel}`,
         'success'
       );
       return result;
@@ -1007,6 +1062,16 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     setIsVaultSettingsOpen(false);
   }, []);
 
+  const openImportModal = useCallback(() => {
+    setIsVaultSettingsOpen(false);
+    closeContextMenu();
+    setIsImportModalOpen(true);
+  }, [closeContextMenu]);
+
+  const closeImportModal = useCallback(() => {
+    setIsImportModalOpen(false);
+  }, []);
+
   // CRUD Implementations
   const createBookmark = useCallback(
     async (
@@ -1436,6 +1501,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         closeBulkTagDialog();
         closeUnlockDialog();
         closeVaultSettingsDialog();
+        closeImportModal();
       }
 
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
@@ -1457,6 +1523,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     closeBulkTagDialog,
     closeUnlockDialog,
     closeVaultSettingsDialog,
+    closeImportModal,
     openAddBookmarkDialog,
   ]);
 
@@ -1494,6 +1561,8 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       resetToDefaultDatabase,
       exportDatabaseBackup,
       importDatabaseBackup,
+      getVaultNormalizedUrls,
+      executeBrowserBookmarkImport,
       createBookmark,
       createFolder,
       renameNode,
@@ -1546,6 +1615,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       isVaultSettingsOpen,
       openVaultSettingsDialog,
       closeVaultSettingsDialog,
+      isImportModalOpen,
+      openImportModal,
+      closeImportModal,
       unlockedFolderIds,
       autoLockMinutes,
       setAutoLockMinutes,
@@ -1592,6 +1664,8 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       resetToDefaultDatabase,
       exportDatabaseBackup,
       importDatabaseBackup,
+      getVaultNormalizedUrls,
+      executeBrowserBookmarkImport,
       createBookmark,
       createFolder,
       renameNode,
@@ -1642,6 +1716,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       isVaultSettingsOpen,
       openVaultSettingsDialog,
       closeVaultSettingsDialog,
+      isImportModalOpen,
+      openImportModal,
+      closeImportModal,
       unlockedFolderIds,
       autoLockMinutes,
       setAutoLockMinutes,

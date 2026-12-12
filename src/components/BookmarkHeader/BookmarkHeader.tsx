@@ -11,6 +11,7 @@ import {
   Shield,
   Database,
   Lock,
+  Download,
 } from 'lucide-react';
 
 export const BookmarkHeader: React.FC = () => {
@@ -18,6 +19,7 @@ export const BookmarkHeader: React.FC = () => {
     openAddBookmarkDialog,
     openCreateFolderDialog,
     openVaultSettingsDialog,
+    openImportModal,
     storageStats,
     unlockedFolderIds,
     lockAllSecretFolders,
@@ -169,6 +171,18 @@ export const BookmarkHeader: React.FC = () => {
                 >
                   <Database className="w-3.5 h-3.5" />
                   <span>Storage, Auto-Lock &amp; Backup</span>
+                </button>
+                <button
+                  id="header-settings-import-btn"
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    openImportModal();
+                  }}
+                  className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 dark:border-slate-700/80 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-semibold text-[11px] transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Import Browser Bookmarks...</span>
                 </button>
               </div>
 

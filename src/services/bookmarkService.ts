@@ -23,6 +23,13 @@ import { ChromeStorageProvider } from './storage/chromeStorageProvider';
 import { FirefoxStorageProvider } from './storage/firefoxStorageProvider';
 import { IndexedDBStorageProvider } from './storage/indexedDBProvider';
 import { StorageProvider } from './storage/storageProvider';
+import {
+  ImportDestinationConfig,
+  ImportExecutionResult,
+  ImportFailedEntry,
+  ImportPreviewSummary,
+  ImportProgressState,
+} from './import/importTypes';
 
 const DATABASE_KEY = 'independent_bookmark_vault_db_v2';
 const EXTENSION_STORAGE_SOFT_LIMIT_BYTES = 3.5 * 1024 * 1024; // Offload payloads > 3.5 MB to IndexedDB
@@ -1241,6 +1248,311 @@ class IndependentBookmarkService {
     return {
       foldersImported: incomingFolderCount,
       linksImported: incomingLinkCount,
+    };
+  }
+
+  async getExistingAccessibleNormalizedUrls(): Promise<Set<string>> {
+    const db = await this.ensureDatabaseLoaded();
+    const urls = new Set<string>();
+
+    for (const link of Object.values(db.links)) {
+      const normalized = normalizeBookmarkUrl(link.url);
+      if (normalized) urls.add(normalized.toLowerCase());
+    }
+
+    for (const subtree of this.unlockedSubtrees.values()) {
+      for (const link of Object.values(subtree.links)) {
+        const normalized = normalizeBookmarkUrl(link.url);
+        if (normalized) urls.add(normalized.toLowerCase());
+      }
+    }
+
+    return urls;
+  }
+
+  async importExternalBookmarks(
+    preview: ImportPreviewSummary,
+    destination: ImportDestinationConfig,
+    onProgress?: (progress: ImportProgressState) => void
+  ): Promise<ImportExecutionResult> {
+    const db = await this.ensureDatabaseLoaded();
+    const now = Date.now();
+    const yieldToUi = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    const totalFolders =
+      preview.plannedFolders.length + (destination.mode === 'new' ? 1 : 0);
+    const totalBookmarks = preview.plannedBookmarks.length;
+    const totalUnits = Math.max(1, totalFolders + totalBookmarks);
+
+    let foldersImported = 0;
+    let bookmarksImported = 0;
+    const duplicatesSkipped = preview.duplicatesSkippedCount;
+    const failedEntries: ImportFailedEntry[] = [];
+
+    const emitProgress = (
+      phase: ImportProgressState['phase'],
+      currentLabel?: string,
+      explicitPercent?: number
+    ) => {
+      if (!onProgress) return;
+      const done = foldersImported + bookmarksImported;
+      const computed =
+        explicitPercent !== undefined
+          ? explicitPercent
+          : Math.min(92, Math.round((done / totalUnits) * 90));
+      onProgress({
+        phase,
+        percent: computed,
+        foldersImported,
+        totalFolders,
+        bookmarksImported,
+        totalBookmarks,
+        duplicatesSkipped,
+        failedEntries: failedEntries.length,
+        currentLabel,
+      });
+    };
+
+    emitProgress('preparing', 'Preparing independent vault destination...', 2);
+    await yieldToUi();
+
+    let destinationFolderId: string | null = null;
+    let targetStoreId: 'public' | string = 'public';
+    let destinationIsSecret = false;
+    let destinationPathLabel = preview.destinationPathLabel;
+
+    if (destination.mode === 'root') {
+      destinationFolderId = null;
+      targetStoreId = 'public';
+      destinationIsSecret = false;
+    } else if (destination.mode === 'existing') {
+      if (!destination.existingFolderId) {
+        destinationFolderId = null;
+        targetStoreId = 'public';
+      } else {
+        const located = this.locateFolderRecord(destination.existingFolderId);
+        if (!located) {
+          throw new Error('Selected destination folder no longer exists or is inside a locked private folder.');
+        }
+        if (located.record.isSecret && !this.unlockedKeys.has(located.record.id)) {
+          throw new Error(`Private folder "${located.record.title}" must be unlocked before importing.`);
+        }
+        destinationFolderId = located.record.id;
+        targetStoreId = located.record.isSecret ? located.record.id : located.storeId;
+        destinationIsSecret = Boolean(located.record.isSecret || targetStoreId !== 'public');
+      }
+    } else if (destination.mode === 'new') {
+      const parentId =
+        !destination.newFolderParentId ||
+        destination.newFolderParentId === '__root__' ||
+        destination.newFolderParentId === 'root'
+          ? null
+          : destination.newFolderParentId;
+
+      if (destination.newFolderIsSecret && !destination.newFolderPassword.trim()) {
+        throw new Error('Password is required to create a private destination folder.');
+      }
+
+      const parentStoreId = this.resolveTargetStoreForParent(parentId);
+      const parentStore = this.getStoreById(parentStoreId);
+      const newFolderId = `folder-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      const folderTitle = destination.newFolderTitle.trim() || 'Imported Bookmarks';
+
+      const newFolderRecord: FolderRecord = {
+        id: newFolderId,
+        title: folderTitle,
+        parentId,
+        order: 0,
+        createdAt: now,
+        updatedAt: now,
+        customMeta: { importedFrom: preview.source },
+      };
+
+      if (destination.newFolderIsSecret) {
+        const derived = await deriveFolderCryptoMaterial(destination.newFolderPassword);
+        const emptyContent: PrivateFolderDecryptedContent = { folders: {}, links: {} };
+        newFolderRecord.isSecret = true;
+        newFolderRecord.kdf = derived.kdf;
+        newFolderRecord.encryptedPayload = await encryptPrivateContent(emptyContent, derived.aesKey);
+        this.unlockedKeys.set(newFolderId, derived.aesKey);
+        this.unlockedSubtrees.set(newFolderId, emptyContent);
+        targetStoreId = newFolderId;
+        destinationIsSecret = true;
+      } else {
+        targetStoreId = parentStoreId;
+        destinationIsSecret = parentStoreId !== 'public';
+      }
+
+      parentStore.folders[newFolderId] = newFolderRecord;
+      this.reindexSiblings(parentStore, parentId, {
+        kind: 'folder',
+        id: newFolderId,
+      });
+
+      destinationFolderId = newFolderId;
+      destinationPathLabel = folderTitle;
+      foldersImported++;
+      emitProgress('folders', folderTitle);
+      await yieldToUi();
+    }
+
+    const targetStore = this.getStoreById(targetStoreId);
+
+    // Ensure root-level bookmarks always have a valid folder if importing at top level with no folder wrapper
+    const ensureFallbackRootFolderId = (): string | null => {
+      if (destinationFolderId) return destinationFolderId;
+      const firstRoot = Object.values(db.folders).find(f => !f.parentId && !f.isSecret);
+      if (firstRoot) return firstRoot.id;
+      return null;
+    };
+
+    // Map transient preview folder IDs -> brand-new internal vault FolderRecord IDs
+    const tempToInternalFolderId = new Map<string, string>();
+    const touchedParentIds = new Set<string | null>([destinationFolderId]);
+
+    for (let i = 0; i < preview.plannedFolders.length; i++) {
+      const planned = preview.plannedFolders[i];
+      try {
+        const resolvedParentId = planned.parentTempId
+          ? tempToInternalFolderId.get(planned.parentTempId) ?? destinationFolderId
+          : destinationFolderId;
+
+        const internalFolderId = `folder-${Date.now()}-${Math.random()
+          .toString(36)
+          .substring(2, 7)}-${i}`;
+
+        const folderRecord: FolderRecord = {
+          id: internalFolderId,
+          title: planned.title.trim() || 'Imported Folder',
+          parentId: resolvedParentId,
+          order: 0,
+          createdAt: planned.createdAt || now,
+          updatedAt: planned.updatedAt || now,
+          customMeta: {
+            importedFrom: preview.source,
+            importedAt: now,
+          },
+        };
+
+        targetStore.folders[internalFolderId] = folderRecord;
+        tempToInternalFolderId.set(planned.tempId, internalFolderId);
+        touchedParentIds.add(resolvedParentId);
+        touchedParentIds.add(internalFolderId);
+        foldersImported++;
+
+        if (i % 15 === 0 || i === preview.plannedFolders.length - 1) {
+          emitProgress('folders', folderRecord.title);
+          await yieldToUi();
+        }
+      } catch (err: any) {
+        failedEntries.push({
+          title: planned.title,
+          reason: err?.message || 'Failed to create folder',
+        });
+      }
+    }
+
+    // Create normalized LinkRecords with fresh internal IDs (zero native bookmark ID retention)
+    for (let i = 0; i < preview.plannedBookmarks.length; i++) {
+      const planned = preview.plannedBookmarks[i];
+      try {
+        const cleanUrl = normalizeBookmarkUrl(planned.url);
+        if (!cleanUrl) {
+          failedEntries.push({
+            title: planned.title,
+            url: planned.url,
+            reason: 'Unsupported or invalid URL',
+          });
+          continue;
+        }
+
+        const mappedParentId = planned.parentTempId
+          ? tempToInternalFolderId.get(planned.parentTempId) ?? ensureFallbackRootFolderId()
+          : ensureFallbackRootFolderId();
+
+        const internalBookmarkId = `bm-${Date.now()}-${Math.random()
+          .toString(36)
+          .substring(2, 7)}-${i}`;
+
+        const cleanNote = planned.note?.trim() || undefined;
+
+        const linkRecord: LinkRecord = {
+          id: internalBookmarkId,
+          title: planned.title.trim() || cleanUrl,
+          url: cleanUrl,
+          favicon: planned.favicon || getFaviconUrl(cleanUrl) || undefined,
+          parentId: mappedParentId,
+          order: 0,
+          tags: sanitizeTags(planned.tags),
+          note: cleanNote,
+          noteUpdatedAt: cleanNote ? now : undefined,
+          favorite: false,
+          visitCount: 0,
+          createdAt: planned.createdAt || now,
+          updatedAt: planned.updatedAt || now,
+          customMeta: {
+            importedFrom: preview.source,
+            importedAt: now,
+          },
+        };
+
+        targetStore.links[internalBookmarkId] = linkRecord;
+        touchedParentIds.add(mappedParentId);
+        bookmarksImported++;
+
+        if (i % 25 === 0 || i === preview.plannedBookmarks.length - 1) {
+          emitProgress('bookmarks', linkRecord.title);
+          await yieldToUi();
+        }
+      } catch (err: any) {
+        failedEntries.push({
+          title: planned.title,
+          url: planned.url,
+          reason: err?.message || 'Failed to save bookmark',
+        });
+      }
+    }
+
+    // Reindex all affected sibling orders deterministically
+    for (const pid of touchedParentIds) {
+      this.reindexSiblings(targetStore, pid);
+    }
+
+    // Encrypt secret destination BEFORE writing anything to persistent storage
+    if (destinationIsSecret || targetStoreId !== 'public') {
+      emitProgress('encrypting', 'Encrypting imported items with AES-256-GCM...', 95);
+      await yieldToUi();
+      const chainsToReencrypt: Array<'public' | string> = [targetStoreId];
+      if (destinationFolderId && destinationFolderId !== targetStoreId) {
+        chainsToReencrypt.push(destinationFolderId);
+      }
+      await this.reencryptStoreChain(chainsToReencrypt);
+    }
+
+    emitProgress('saving', 'Writing to independent extension storage...', 98);
+    await yieldToUi();
+    await this.persistDatabase();
+
+    onProgress?.({
+      phase: 'completed',
+      percent: 100,
+      foldersImported,
+      totalFolders,
+      bookmarksImported,
+      totalBookmarks,
+      duplicatesSkipped,
+      failedEntries: failedEntries.length,
+      currentLabel: 'Import complete',
+    });
+
+    return {
+      destinationFolderId,
+      destinationPathLabel,
+      destinationIsSecret,
+      foldersImported,
+      bookmarksImported,
+      duplicatesSkipped,
+      failedEntries,
     };
   }
 

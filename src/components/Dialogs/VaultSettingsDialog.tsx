@@ -33,6 +33,7 @@ export const VaultSettingsDialog: React.FC = () => {
     lockAllSecretFolders,
     exportDatabaseBackup,
     importDatabaseBackup,
+    openImportModal,
     resetToDefaultDatabase,
     addToast,
   } = useBookmarks();
@@ -310,6 +311,16 @@ export const VaultSettingsDialog: React.FC = () => {
                   className="hidden"
                 />
               </div>
+
+              <button
+                id="settings-open-browser-import-btn"
+                type="button"
+                onClick={openImportModal}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-800 dark:border-blue-500/30 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:text-blue-300 font-semibold transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Import from Firefox, Chrome, or HTML File...</span>
+              </button>
 
               <div className="flex items-center justify-between text-[11px] pt-1">
                 <span className="text-slate-500 dark:text-slate-400">Restore Mode:</span>
