@@ -12,6 +12,9 @@ import {
   FileText,
   Lock,
   LockOpen,
+  CheckSquare,
+  Square,
+  Hash,
 } from 'lucide-react';
 
 interface SearchResultsProps {
@@ -23,6 +26,10 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
     searchQuery,
     searchResults,
     unlockedFolderIds,
+    selectedBookmarkIds,
+    toggleBookmarkSelection,
+    selectBookmarks,
+    openBulkTagDialog,
     openUnlockDialog,
     openBookmark,
     openContextMenu,
@@ -58,19 +65,45 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
     );
   };
 
+  const bookmarkResultIds = searchResults
+    .filter(({ node }) => node.type === 'bookmark')
+    .map(({ node }) => node.id);
+
   return (
     <div id="search-results-panel" className="p-3 space-y-1.5 animate-in fade-in duration-100">
-      <div className="flex items-center justify-between px-2 py-1.5 text-xs text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800/80 mb-2">
+      <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800/80 mb-2">
         <span>
           Found <strong className="text-slate-900 dark:text-white tabular-nums">{searchResults.length}</strong> results for &ldquo;
           <span className="text-blue-600 dark:text-blue-400 font-medium">{searchQuery}</span>&rdquo;
         </span>
+        {bookmarkResultIds.length > 0 && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              id="search-select-all-results-btn"
+              type="button"
+              onClick={() => selectBookmarks(bookmarkResultIds)}
+              className="text-[11px] font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+            >
+              Select all links ({bookmarkResultIds.length})
+            </button>
+            <button
+              id="search-bulk-tag-results-btn"
+              type="button"
+              onClick={() => openBulkTagDialog(bookmarkResultIds)}
+              className="flex items-center gap-1 px-2 py-0.5 rounded border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-cyan-300 dark:hover:bg-cyan-500/25 text-[11px] font-medium transition-colors"
+            >
+              <Hash className="w-3 h-3" />
+              <span>Bulk Tag Results</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="space-y-1">
         {searchResults.map(({ node, path }) => {
           const isFolder = node.type === 'folder';
           const isLocked = isFolder && isFolderLocked(node, unlockedFolderIds);
+          const isChecked = !isFolder && selectedBookmarkIds.has(node.id);
           const faviconSrc = !isFolder ? getFaviconUrl(node.url, node.favicon) : undefined;
           const cleanUrl = !isFolder ? formatUrlPreview(node.url) : '';
 
@@ -78,7 +111,11 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
             <div
               key={node.id}
               id={`search-result-${node.id}`}
-              onClick={() => {
+              onClick={e => {
+                if (!isFolder && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+                  toggleBookmarkSelection(node.id, e.shiftKey, bookmarkResultIds);
+                  return;
+                }
                 setSelectedNodeId(node.id);
                 if (isLocked) {
                   openUnlockDialog(node);
@@ -87,9 +124,35 @@ export const SearchResults: React.FC<SearchResultsProps> = () => {
                 }
               }}
               onContextMenu={e => openContextMenu(e, node)}
-              className="group flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:bg-slate-800/80 dark:hover:border-slate-700 transition-all cursor-pointer"
+              className={`group flex items-center justify-between p-2 rounded-lg border transition-all cursor-pointer ${
+                isChecked
+                  ? 'border-cyan-300 bg-cyan-50/70 dark:border-cyan-500/40 dark:bg-cyan-500/15'
+                  : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 dark:border-slate-800/80 dark:bg-slate-900/60 dark:hover:bg-slate-800/80 dark:hover:border-slate-700'
+              }`}
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-3">
+                {!isFolder && (
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      toggleBookmarkSelection(node.id, e.shiftKey, bookmarkResultIds);
+                    }}
+                    className={`p-0.5 rounded shrink-0 transition-colors ${
+                      isChecked
+                        ? 'text-cyan-600 dark:text-cyan-400'
+                        : 'text-slate-400 hover:text-cyan-600 dark:text-slate-500 dark:hover:text-cyan-400'
+                    }`}
+                    title={isChecked ? 'Deselect bookmark' : 'Select bookmark'}
+                    aria-label={isChecked ? `Deselect ${node.title}` : `Select ${node.title}`}
+                  >
+                    {isChecked ? (
+                      <CheckSquare className="w-3.5 h-3.5" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                )}
                 {/* Icon */}
                 <div className="w-6 h-6 rounded bg-slate-100 border border-slate-200/80 dark:bg-slate-800/80 dark:border-transparent flex items-center justify-center shrink-0">
                   {isLocked ? (

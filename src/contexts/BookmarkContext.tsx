@@ -30,6 +30,7 @@ import {
   isFolderLocked,
   getLockingAncestor,
   getNodePath,
+  flattenBookmarks,
 } from '../utils/treeUtils';
 
 interface BookmarkContextType {
@@ -99,6 +100,11 @@ interface BookmarkContextType {
   moveNode: (id: string, destParentId: string | null, index?: number) => Promise<boolean>;
   toggleFavorite: (id: string) => Promise<void>;
   updateBookmarkTags: (id: string, tags: string[]) => Promise<void>;
+  bulkUpdateBookmarkTags: (
+    ids: string[],
+    tagsToAdd: string[],
+    tagsToRemove: string[]
+  ) => Promise<number>;
   updateNodeCustomMeta: (id: string, customMeta: CustomMetadataMap) => Promise<void>;
   openBookmark: (url?: string, newTab?: boolean, nodeId?: string) => void;
   openAllFolderTabs: (
@@ -110,6 +116,16 @@ interface BookmarkContextType {
       windowId?: number;
     }
   ) => Promise<number>;
+
+  // Multi-Select Bookmark Controls
+  selectedBookmarkIds: Set<string>;
+  toggleBookmarkSelection: (
+    id: string,
+    shiftKey?: boolean,
+    orderedVisibleIds?: string[]
+  ) => void;
+  selectBookmarks: (ids: string[]) => void;
+  clearBookmarkSelection: () => void;
 
   // Drag and Drop
   dragItem: DragItem | null;
@@ -160,6 +176,11 @@ interface BookmarkContextType {
   openNoteDialog: (node: BookmarkNode) => void;
   closeNoteDialog: () => void;
   updateBookmarkNote: (id: string, note: string) => Promise<void>;
+
+  // Bulk Tag Management Dialog
+  isBulkTagOpen: boolean;
+  openBulkTagDialog: (initialIds?: string[]) => void;
+  closeBulkTagDialog: () => void;
 
   // Vault / Backup / Auto-lock Settings Dialog
   isVaultSettingsOpen: boolean;
@@ -314,8 +335,13 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [nodeToDelete, setNodeToDelete] = useState<BookmarkNode | null>(null);
   const [nodeToRename, setNodeToRename] = useState<BookmarkNode | null>(null);
   const [nodeToEditNote, setNodeToEditNote] = useState<BookmarkNode | null>(null);
+  const [isBulkTagOpen, setIsBulkTagOpen] = useState<boolean>(false);
   const [isVaultSettingsOpen, setIsVaultSettingsOpen] = useState<boolean>(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState<boolean>(false);
+
+  // Multi-select bookmark state
+  const [selectedBookmarkIds, setSelectedBookmarkIds] = useState<Set<string>>(() => new Set());
+  const lastSelectedBookmarkIdRef = useRef<string | null>(null);
 
   // Private folder unlock state (session-only in memory)
   const [unlockedFolderIds, setUnlockedFolderIds] = useState<Set<string>>(() => new Set());
@@ -361,12 +387,30 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         bookmarkService.getBookmarkTree(),
         bookmarkService.getSettings(),
       ]);
+      const unlockedNow = new Set(bookmarkService.getUnlockedSecretFolderIds());
       setTree(data);
       setThemeState(settings.theme);
       setAutoLockMinutesState(settings.autoLockMinutes);
       setStoragePreferenceState(settings.storagePreference || 'auto');
       setLastPopupFolderIdState(settings.lastSelectedFolderId ?? null);
-      setUnlockedFolderIds(new Set(bookmarkService.getUnlockedSecretFolderIds()));
+      setUnlockedFolderIds(unlockedNow);
+
+      const accessibleBookmarkIds = new Set(
+        flattenBookmarks(data, unlockedNow).map(bm => bm.id)
+      );
+      setSelectedBookmarkIds(prev => {
+        if (prev.size === 0) return prev;
+        let changed = false;
+        const next = new Set<string>();
+        for (const id of prev) {
+          if (accessibleBookmarkIds.has(id)) {
+            next.add(id);
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
 
       if (!appliedInitialUrlRef.current && typeof window !== 'undefined') {
         appliedInitialUrlRef.current = true;
@@ -895,6 +939,65 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     setNodeToEditNote(null);
   }, []);
 
+  const toggleBookmarkSelection = useCallback(
+    (id: string, shiftKey = false, orderedVisibleIds?: string[]) => {
+      setSelectedBookmarkIds(prev => {
+        const next = new Set(prev);
+        if (
+          shiftKey &&
+          lastSelectedBookmarkIdRef.current &&
+          orderedVisibleIds &&
+          orderedVisibleIds.includes(lastSelectedBookmarkIdRef.current) &&
+          orderedVisibleIds.includes(id)
+        ) {
+          const startIdx = orderedVisibleIds.indexOf(lastSelectedBookmarkIdRef.current);
+          const endIdx = orderedVisibleIds.indexOf(id);
+          const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+          for (let i = from; i <= to; i++) {
+            next.add(orderedVisibleIds[i]);
+          }
+        } else if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      });
+      lastSelectedBookmarkIdRef.current = id;
+    },
+    []
+  );
+
+  const selectBookmarks = useCallback((ids: string[]) => {
+    setSelectedBookmarkIds(prev => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const clearBookmarkSelection = useCallback(() => {
+    setSelectedBookmarkIds(new Set());
+    lastSelectedBookmarkIdRef.current = null;
+  }, []);
+
+  const openBulkTagDialog = useCallback(
+    (initialIds?: string[]) => {
+      if (initialIds && initialIds.length > 0) {
+        setSelectedBookmarkIds(new Set(initialIds));
+      }
+      setIsBulkTagOpen(true);
+      closeContextMenu();
+    },
+    [closeContextMenu]
+  );
+
+  const closeBulkTagDialog = useCallback(() => {
+    setIsBulkTagOpen(false);
+  }, []);
+
   const openVaultSettingsDialog = useCallback(() => {
     refreshStorageStats();
     setIsVaultSettingsOpen(true);
@@ -1049,6 +1152,33 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         addToast('Tags updated', 'success');
       } catch (err: any) {
         addToast(err.message || 'Failed to update tags', 'error');
+      }
+    },
+    [refreshTree, addToast]
+  );
+
+  const bulkUpdateBookmarkTags = useCallback(
+    async (ids: string[], tagsToAdd: string[], tagsToRemove: string[]): Promise<number> => {
+      try {
+        const result = await bookmarkService.bulkUpdateTags(ids, {
+          addTags: tagsToAdd,
+          removeTags: tagsToRemove,
+        });
+        await refreshTree();
+        if (result.updatedCount > 0) {
+          addToast(
+            `Updated tags on ${result.updatedCount} bookmark${
+              result.updatedCount === 1 ? '' : 's'
+            }`,
+            'success'
+          );
+        } else {
+          addToast('No tag changes were needed for the selected bookmarks', 'info');
+        }
+        return result.updatedCount;
+      } catch (err: any) {
+        addToast(err.message || 'Failed to update tags in bulk', 'error');
+        return 0;
       }
     },
     [refreshTree, addToast]
@@ -1302,6 +1432,8 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         closeMoveDialog();
         closeDeleteDialog();
         closeRenameDialog();
+        closeNoteDialog();
+        closeBulkTagDialog();
         closeUnlockDialog();
         closeVaultSettingsDialog();
       }
@@ -1321,6 +1453,8 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     closeMoveDialog,
     closeDeleteDialog,
     closeRenameDialog,
+    closeNoteDialog,
+    closeBulkTagDialog,
     closeUnlockDialog,
     closeVaultSettingsDialog,
     openAddBookmarkDialog,
@@ -1367,9 +1501,14 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       moveNode,
       toggleFavorite,
       updateBookmarkTags,
+      bulkUpdateBookmarkTags,
       updateNodeCustomMeta,
       openBookmark,
       openAllFolderTabs,
+      selectedBookmarkIds,
+      toggleBookmarkSelection,
+      selectBookmarks,
+      clearBookmarkSelection,
       dragItem,
       setDragItem,
       dropTarget,
@@ -1401,6 +1540,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       openNoteDialog,
       closeNoteDialog,
       updateBookmarkNote,
+      isBulkTagOpen,
+      openBulkTagDialog,
+      closeBulkTagDialog,
       isVaultSettingsOpen,
       openVaultSettingsDialog,
       closeVaultSettingsDialog,
@@ -1457,9 +1599,14 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       moveNode,
       toggleFavorite,
       updateBookmarkTags,
+      bulkUpdateBookmarkTags,
       updateNodeCustomMeta,
       openBookmark,
       openAllFolderTabs,
+      selectedBookmarkIds,
+      toggleBookmarkSelection,
+      selectBookmarks,
+      clearBookmarkSelection,
       dragItem,
       dropTarget,
       handleDrop,
@@ -1489,6 +1636,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       openNoteDialog,
       closeNoteDialog,
       updateBookmarkNote,
+      isBulkTagOpen,
+      openBulkTagDialog,
+      closeBulkTagDialog,
       isVaultSettingsOpen,
       openVaultSettingsDialog,
       closeVaultSettingsDialog,

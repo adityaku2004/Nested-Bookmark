@@ -835,6 +835,72 @@ class IndependentBookmarkService {
     throw new Error(`Item with ID ${id} not found`);
   }
 
+  async bulkUpdateTags(
+    linkIds: string[],
+    options: { addTags?: string[]; removeTags?: string[] }
+  ): Promise<{ updatedCount: number }> {
+    await this.ensureDatabaseLoaded();
+    const tagsToAdd = sanitizeTags(options.addTags);
+    const removeSet = new Set(
+      sanitizeTags(options.removeTags).map(t => t.toLowerCase())
+    );
+
+    if (linkIds.length === 0 || (tagsToAdd.length === 0 && removeSet.size === 0)) {
+      return { updatedCount: 0 };
+    }
+
+    const now = Date.now();
+    const touchedStores = new Set<'public' | string>();
+    let updatedCount = 0;
+
+    for (const id of new Set(linkIds)) {
+      const match = this.locateLinkRecord(id);
+      if (!match) continue;
+
+      const { storeId, record } = match;
+      const currentTags = Array.isArray(record.tags) ? record.tags : [];
+
+      const nextTags: string[] = [];
+      const seen = new Set<string>();
+
+      for (const existing of currentTags) {
+        const key = existing.toLowerCase();
+        if (removeSet.has(key)) continue;
+        if (!seen.has(key)) {
+          seen.add(key);
+          nextTags.push(existing);
+        }
+      }
+
+      for (const added of tagsToAdd) {
+        const key = added.toLowerCase();
+        if (removeSet.has(key)) continue;
+        if (!seen.has(key)) {
+          seen.add(key);
+          nextTags.push(added);
+        }
+      }
+
+      const changed =
+        nextTags.length !== currentTags.length ||
+        nextTags.some((val, idx) => val !== currentTags[idx]);
+
+      if (changed) {
+        record.tags = nextTags;
+        record.updatedAt = now;
+        touchedStores.add(storeId);
+        updatedCount++;
+      }
+    }
+
+    if (updatedCount > 0) {
+      await this.reencryptStoreChain(touchedStores);
+      await this.persistDatabase();
+    }
+
+    return { updatedCount };
+  }
+
   async deleteBookmark(id: string): Promise<void> {
     const db = await this.ensureDatabaseLoaded();
 

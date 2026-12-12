@@ -17,6 +17,7 @@ import {
   Lock,
   LockOpen,
   Folder,
+  Hash,
 } from 'lucide-react';
 
 export const ContextMenu: React.FC = () => {
@@ -29,6 +30,8 @@ export const ContextMenu: React.FC = () => {
     openDeleteDialog,
     openRenameDialog,
     openNoteDialog,
+    openBulkTagDialog,
+    selectedBookmarkIds,
     openBookmark,
     openAllFolderTabs,
     unlockedFolderIds,
@@ -241,6 +244,20 @@ export const ContextMenu: React.FC = () => {
             <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Add Bookmark Here</span>
           </button>
+          {totalFolderCount > 0 && (
+            <button
+              id="ctx-folder-bulk-tags"
+              type="button"
+              onClick={() => {
+                const ids = collectFolderBookmarks(node, true, unlockedFolderIds).map(b => b.id);
+                openBulkTagDialog(ids);
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-cyan-800 dark:hover:bg-cyan-500/20 dark:hover:text-cyan-300 transition-colors text-left"
+            >
+              <Hash className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+              <span className="truncate tabular-nums">Bulk Manage Tags ({totalFolderCount})</span>
+            </button>
+          )}
           <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
           <button
             id="ctx-folder-rename"
@@ -348,6 +365,25 @@ export const ContextMenu: React.FC = () => {
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{node.note ? 'Edit Note' : 'Add Note'}</span>
+          </button>
+          <button
+            id="ctx-bm-bulk-tags"
+            type="button"
+            onClick={() => {
+              if (selectedBookmarkIds.has(node.id) && selectedBookmarkIds.size > 1) {
+                openBulkTagDialog();
+              } else {
+                openBulkTagDialog([node.id]);
+              }
+            }}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 hover:text-cyan-800 dark:hover:bg-cyan-500/20 dark:hover:text-cyan-300 transition-colors text-left"
+          >
+            <Hash className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+            <span className="truncate tabular-nums">
+              {selectedBookmarkIds.has(node.id) && selectedBookmarkIds.size > 1
+                ? `Bulk Tags (${selectedBookmarkIds.size} selected)`
+                : 'Manage Tags...'}
+            </span>
           </button>
           <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
           <button

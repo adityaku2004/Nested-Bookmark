@@ -1,14 +1,17 @@
 <div align="center">
 
-# 🔖 Cross-Browser Bookmark Manager Extension
+<img src="./docs/svg/hero-banner.svg" alt="Cross-Browser Bookmark Manager v1.1.0 — Independent Vault & Live Overview" width="100%" />
 
-**A 100% independent, privacy-first bookmark vault, quick-save popup, tab launcher, and AES-GCM encrypted folder manager for Google Chrome and Mozilla Firefox.**
+# 🔖 Cross-Browser Bookmark Manager Extension (`v1.1.0`)
 
+**A 100% independent, privacy-first bookmark vault, quick-save popup, tab launcher, bulk tag manager, and AES-GCM encrypted folder manager for Google Chrome and Mozilla Firefox.**
+
+[![Version 1.1.0](https://img.shields.io/badge/Version-1.1.0-0ea5e9?style=for-the-badge)](#-whats-new-in-v110)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](#-building-dist-chrome-dist-and-firefox-dist)
 [![Chrome Ready](https://img.shields.io/badge/Chrome-chrome--dist-16a34a?style=for-the-badge&logo=googlechrome&logoColor=white)](#-testing-in-google-chrome--chromium-chrome-dist)
 [![Firefox Ready](https://img.shields.io/badge/Firefox-firefox--dist%20%2B%20.xpi-ea580c?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](#-testing-in-mozilla-firefox-firefox-dist--xpi)
 [![Independent Vault](https://img.shields.io/badge/Storage-Independent%20Vault-0284c7?style=for-the-badge)](#-independent-storage-architecture)
-[![Encrypted Vault](https://img.shields.io/badge/Private%20Folders-PBKDF2%20%2B%20AES--GCM-6d28d9?style=for-the-badge&logo=lock&logoColor=white)](#-features)
+[![Encrypted Vault](https://img.shields.io/badge/Private%20Folders-PBKDF2%20%2B%20AES--GCM-6d28d9?style=for-the-badge&logo=lock&logoColor=white)](#-security-crypto--bulk-tagging-live-pipeline)
 
 [![React 19](https://img.shields.io/badge/React-19-087ea4?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -22,23 +25,45 @@
 
 ## 📌 Table of Contents
 
-1. [✨ Features](#-features)
-2. [🗄️ Independent Storage Architecture](#️-independent-storage-architecture)
-3. [🛠️ Prerequisites & Installation](#️-prerequisites--installation)
-4. [💻 Local Development Preview](#-local-development-preview)
-5. [📦 Building `dist`, `chrome-dist`, and `firefox-dist`](#-building-dist-chrome-dist-and-firefox-dist)
-6. [🦊 Creating the Firefox `.xpi` Package](#-creating-the-firefox-xpi-package)
-7. [🌐 Testing in Google Chrome & Chromium (`chrome-dist/`)](#-testing-in-google-chrome--chromium-chrome-dist)
-8. [🔥 Testing in Mozilla Firefox (`firefox-dist/` & `.xpi`)](#-testing-in-mozilla-firefox-firefox-dist--xpi)
-9. [⚡ Automated Firefox Workflow with `web-ext`](#-automated-firefox-workflow-with-web-ext)
-10. [🔒 Permissions & Security](#-permissions--security)
-11. [📂 Project Structure](#-project-structure)
-12. [🩺 Troubleshooting & FAQ](#-troubleshooting--faq)
+1. [🎬 Live Workflow Visualization](#-live-workflow-visualization)
+2. [✨ Features & What's New in `v1.1.0`](#-features--whats-new-in-v110)
+3. [🗄️ Independent Storage Architecture](#️-independent-storage-architecture)
+4. [🔐 Security, Crypto & Bulk Tagging Live Pipeline](#-security-crypto--bulk-tagging-live-pipeline)
+5. [🛠️ Prerequisites & Installation](#️-prerequisites--installation)
+6. [💻 Local Development Preview](#-local-development-preview)
+7. [📦 Building `dist`, `chrome-dist`, and `firefox-dist`](#-building-dist-chrome-dist-and-firefox-dist)
+8. [🦊 Creating the Firefox `.xpi` Package](#-creating-the-firefox-xpi-package)
+9. [🌐 Testing in Google Chrome & Chromium (`chrome-dist/`)](#-testing-in-google-chrome--chromium-chrome-dist)
+10. [🔥 Testing in Mozilla Firefox (`firefox-dist/` & `.xpi`)](#-testing-in-mozilla-firefox-firefox-dist--xpi)
+11. [⚡ Automated Firefox Workflow with `web-ext`](#-automated-firefox-workflow-with-web-ext)
+12. [🔒 Permissions & Security](#-permissions--security)
+13. [📂 Project Structure](#-project-structure)
+14. [🩺 Troubleshooting & FAQ](#-troubleshooting--faq)
 
 ---
 
-## ✨ Features
+## 🎬 Live Workflow Visualization
 
+<div align="center">
+  <img src="./docs/svg/workflow-live.svg" alt="Live Extension Working Cycle: Quick-Save Popup, Vault Tree & Bulk Tags, Private Crypto, and Cross-Browser Dist" width="100%" />
+</div>
+
+1. **Click Toolbar Icon (`popup.html`)**: Reads the active tab's title and URL via `chrome.tabs` / `browser.tabs`, lets you choose any folder in your independent tree, attach `#tags` + notes, and save directly into the vault—or click **View Folder** to open the full dashboard focused on that folder.
+2. **Organize in Full Vault (`index.html`)**: Manage unlimited nested folders with crisp Light/Dark mode tree connector lines, Shift-click multi-selection, and the **Bulk Tag Manager** modal.
+3. **Lock Sensitive Collections**: Mark any folder as **Secret** to derive a RAM-only **AES-256-GCM** key from your password and automatically wipe decrypted keys after inactivity.
+4. **Build & Migrate Anywhere**: `npm run build` compiles `chrome-dist/` and `firefox-dist/` simultaneously, while JSON Backup & Restore transfers your entire vault across browsers without touching native bookmarks.
+
+---
+
+## ✨ Features & What's New in `v1.1.0`
+
+### 🆕 What's New in `v1.1.0`
+- 🏷️ **Bulk Tag Manager (`BulkTagDialog`)**:
+  - Multi-select checkboxes on tree rows and search results with **Shift+Click** range selection, **Select all in folder**, and right-click context menu shortcuts (`Manage Tags...` / `Bulk Manage Tags`).
+  - Two-pane modal to filter bookmarks by scope (`All`, `Folder`, `Selected`) and simultaneously stage **+ Add Tags** (including quick-pick vault tags) and **- Remove Tags** (with live per-selection tag counts like `#tag (3/5)`).
+  - Case-insensitive deduplication and single-pass atomic persistence across both public storage and any unlocked private AES-GCM folders.
+
+### Core Capabilities
 - 🗄️ **Completely Independent Bookmark Database (Zero Native Bookmark APIs)**:
   - Never calls `chrome.bookmarks` or `browser.bookmarks` and does **not** request the `"bookmarks"` permission.
   - All folders, links, parent-child hierarchy, tags, notes, favorites, visit counts, timestamps, and custom key/value metadata live inside the extension's own isolated database.
@@ -49,49 +74,36 @@
 - 🔐 **AES-256-GCM Encrypted Private Folders + Configurable Auto-Lock**:
   - Choose between **Normal** and **Secret** folders when creating folders in the dashboard or popup.
   - Passwords derive a non-extractable 256-bit **AES-GCM** encryption key + separate verification digest via **PBKDF2-HMAC-SHA256** (210,000 iterations, random 16-byte salt). Plaintext passwords are never stored.
-  - Private subfolders and bookmarks are encrypted at rest inside `encryptedPayload` (`iv` + `ciphertext`) and kept decrypted only in memory while unlocked.
-  - Locked private folder data cannot appear in search results or counts.
+  - Locked private folder data cannot appear in search results, tag suggestions, or bulk tag pickers.
   - Configurable inactivity auto-lock timer (`1 min`–`1 hr` or disabled) plus instant **Lock All** controls.
-- ⚡ **Quick-Save & Folder Launcher Popup (`popup.html`)**:
-  - Captures the active tab's title and URL via the `tabs` API, lets you pick any destination folder, add `#tags` and personal notes, or launch all bookmarks inside a folder (with **Incognito / Private Mode** support).
+- ⚡ **Quick-Save, View Folder & Tab Launcher Popup (`popup.html`)**:
+  - Captures the active tab's title and URL via the `tabs` API, saves directly to your independent vault, opens a folder's contents in a full dashboard tab (**View Folder**), or opens all links in a folder (including **Incognito / Private Mode**).
   - Includes a browser context menu (`Save page to Bookmark Vault` / `Open Bookmark Vault`).
 - 🏷️ **Tags, Notes, Custom Metadata & JSON Backup/Restore**:
-  - Organize links with `#tags`, rich personal notes, favorites, creation/modification timestamps, and arbitrary `key: value` metadata fields.
-  - Full **JSON Backup Export & Restore** (`Replace All` or `Merge Into Existing`) from the header settings modal.
-- 🌗 **Light & Dark Mode**:
-  - Crisp Light and Dark themes with tree connector lines, persisted inside extension settings.
+  - Organize links with `#tags`, personal notes, favorites, creation/modification timestamps, and arbitrary `key: value` metadata fields.
+  - Full **JSON Backup Export & Restore** (`Replace All` or `Merge Into Existing`) from **Storage, Auto-Lock & Backup**.
+- 🌗 **Refined Light & Dark Mode**:
+  - High-contrast Light and Dark themes with vertical and horizontal folder tree connector lines.
 
 ---
 
 ## 🗄️ Independent Storage Architecture
 
-```text
-┌────────────────────────────────────────────────────────────────┐
-│                     React 19 Frontend                          │
-│         BookmarkManagerPage  /  CurrentPageBookmarkPopup       │
-│  (Zero direct access to chrome.*, browser.*, or IndexedDB)     │
-└───────────────────────────────┬────────────────────────────────┘
-                                │
-                  ┌─────────────▼─────────────┐
-                  │      BookmarkContext      │
-                  │  (Inactivity Auto-Lock &  │
-                  │   Vault State Management) │
-                  └──────┬─────────────┬──────┘
-                         │             │
-        ┌────────────────▼──┐       ┌──▼──────────────────┐
-        │  BookmarkService  │       │  BrowserTabService  │
-        │(Normalized DB +   │       │ (tabs / windows /   │
-        │ Web Crypto AES-GCM│       │  Incognito APIs)    │
-        └────────┬──────────┘       └─────────────────────┘
-                 │
-   ┌─────────────┼─────────────────────────────┐
-   ▼             ▼                             ▼
-┌──────────────┐ ┌───────────────┐ ┌──────────────────────┐
-│ChromeStorage │ │FirefoxStorage │ │  IndexedDBStorage    │
-│Provider      │ │Provider       │ │  Provider            │
-│(chrome.local)│ │(browser.local)│ │(Large / Web Fallback)│
-└──────────────┘ └───────────────┘ └──────────────────────┘
-```
+<div align="center">
+  <img src="./docs/svg/architecture-flow.svg" alt="Live Independent Storage Architecture and Native Bookmark Isolation Diagram" width="100%" />
+</div>
+
+- React components **never** touch `chrome.storage`, `browser.storage`, `localStorage`, or `indexedDB` directly.
+- Every read, write, bulk tag update, and folder unlock flows through `BookmarkContext` → `BookmarkService` → `StorageProvider`.
+- Uninstalling or reinstalling the extension never alters or deletes your browser's native bookmarks.
+
+---
+
+## 🔐 Security, Crypto & Bulk Tagging Live Pipeline
+
+<div align="center">
+  <img src="./docs/svg/private-crypto-live.svg" alt="Live AES-256-GCM Private Folder Encryption and Bulk Tag Manager Pipeline" width="100%" />
+</div>
 
 ---
 
@@ -99,7 +111,7 @@
 
 ### 📋 Requirements
 - **Node.js**: `v18.0.0` or higher (`v20.x` or `v22.x` recommended)
-- **npm** (`v9+`)
+- **npm** (`v9+`) or **bun** (`v1.2+`)
 - **Google Chrome** (or Edge / Brave / Opera / Vivaldi)
 - **Mozilla Firefox** (`v109.0+` for Manifest V3; Firefox Developer Edition or Nightly recommended for testing unsigned `.xpi` packages)
 
@@ -109,7 +121,7 @@
 # 1. Navigate into the project directory
 cd <project-folder>
 
-# 2. Install all npm packages
+# 2. Install all packages
 npm install
 ```
 
@@ -143,7 +155,7 @@ Running the build command compiles the Vite bundle and automatically produces **
 npm run build
 ```
 
-You can also run browser-targeted scripts (`npm run build:chrome` / `npm run build:firefox`), or clear generated folders anytime with `npm run clean`.
+You can also run browser-targeted aliases (`npm run build:chrome` / `npm run build:firefox`), or clear generated folders anytime with `npm run clean`.
 
 ### 📁 Generated Output Folders
 
@@ -160,9 +172,9 @@ chrome-dist/  (and firefox-dist/)
 ├── manifest.json       # Browser-tailored WebExtension Manifest V3
 ├── background.js       # Context menu worker (uses contextMenus + tabs only)
 ├── index.html          # Full-screen Bookmark Vault Dashboard
-├── popup.html          # Extension Toolbar Popup (Quick Save & Open All Tabs)
+├── popup.html          # Extension Toolbar Popup (Quick Save, View Folder & Open All Tabs)
 ├── assets/             # Bundled JS and CSS files
-└── icons/              # Extension icons (16x16, 48x48, 128x128)
+└── icons/              # Extension icons (Icon.png + 16x16, 48x48, 128x128)
 ```
 
 ---
@@ -250,6 +262,8 @@ cd ..
 3. 🧩 Open `about:addons` → **⚙️ Gear icon** → **"Install Add-on From File..."** → choose **`web-ext-artifacts/cross-browser-bookmark-manager.xpi`**.
 4. ✅ Verify:
    - Popup Quick-Save saves tabs into your independent extension vault without touching Firefox's native bookmarks (`Ctrl+Shift+O`).
+   - **View Folder** in the popup opens the full dashboard focused on that folder.
+   - Multi-select + **Bulk Tag Manager** adds and removes tags across multiple links in one action.
    - Private folders encrypt contents with AES-256-GCM, auto-lock on inactivity, and hide encrypted entries from search while locked.
    - JSON Backup Export/Restore restores your complete database independently across browsers.
 
@@ -291,8 +305,14 @@ npx web-ext run --source-dir firefox-dist
 ## 📂 Project Structure
 
 ```text
+├── docs/
+│   └── svg/                          # Live animated SVG diagrams for README
+│       ├── hero-banner.svg           # Animated v1.1.0 vault overview banner
+│       ├── workflow-live.svg         # Animated 4-step extension working flow
+│       ├── architecture-flow.svg     # StorageProvider & isolation boundary diagram
+│       └── private-crypto-live.svg   # AES-256-GCM & Bulk Tag Manager pipeline
 ├── public/
-│   ├── manifest.json                 # Base WebExtension Manifest V3 template
+│   ├── manifest.json                 # Base WebExtension Manifest V3 template (v1.1.0)
 │   ├── background.js                 # Cross-browser MV3 context menu background worker
 │   └── icons/                        # Extension icons (Icon.png + 16/48/128px)
 ├── scripts/
@@ -301,17 +321,17 @@ npx web-ext run --source-dir firefox-dist
 │   ├── components/
 │   │   ├── BookmarkDetails/          # Inspector (tags, notes, timestamps, custom metadata)
 │   │   ├── BookmarkHeader/           # Search bar, lock status, Vault Settings trigger
-│   │   ├── BookmarkManager/          # Full-screen dashboard layout & dialogs
+│   │   ├── BookmarkManager/          # Full-screen dashboard, multi-select action bar & dialogs
 │   │   ├── BookmarkSearch/           # Search across unlocked folders, URLs, tags & notes
 │   │   ├── BookmarkSidebar/          # Quick views & root folder directory
-│   │   ├── BookmarkTree/             # Recursive folder & bookmark nodes
-│   │   ├── ContextMenu/              # Right-click actions (open, lock, notes)
-│   │   ├── CurrentPagePopup/         # Toolbar popup (save tab & open folder tabs)
-│   │   ├── Dialogs/                  # Create folder, unlock secret, note, Vault Settings
+│   │   ├── BookmarkTree/             # Recursive folder & bookmark nodes with connector lines
+│   │   ├── ContextMenu/              # Right-click actions (open, lock, notes, bulk tags)
+│   │   ├── CurrentPagePopup/         # Toolbar popup (save tab, View Folder & open folder tabs)
+│   │   ├── Dialogs/                  # BulkTagDialog, CreateFolder, UnlockSecret, Note, Settings
 │   │   ├── FolderSelector/           # Searchable hierarchical folder picker
 │   │   └── Toast/                    # Action feedback notifications
 │   ├── contexts/
-│   │   └── BookmarkContext.tsx       # Vault state, inactivity auto-lock & actions
+│   │   └── BookmarkContext.tsx       # Vault state, multi-select, bulk tags & auto-lock
 │   ├── pages/
 │   │   ├── BookmarkManagerPage.tsx   # Dashboard entry
 │   │   └── PopupPage.tsx             # Toolbar popup entry
@@ -321,7 +341,7 @@ npx web-ext run --source-dir firefox-dist
 │   │   │   ├── chromeStorageProvider.ts
 │   │   │   ├── firefoxStorageProvider.ts
 │   │   │   └── indexedDBProvider.ts
-│   │   ├── bookmarkService.ts        # Normalized independent DB, AES-GCM & backup engine
+│   │   ├── bookmarkService.ts        # Normalized independent DB, AES-GCM, bulk tags & backup
 │   │   ├── browserTabService.ts      # Unified Chrome/Firefox tabs & incognito launcher
 │   │   └── seedData.ts               # Initial independent vault records
 │   ├── types/

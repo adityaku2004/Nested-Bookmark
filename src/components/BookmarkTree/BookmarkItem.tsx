@@ -11,6 +11,8 @@ import {
   Copy,
   FolderPlus,
   FileText,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
 
 interface BookmarkItemProps {
@@ -28,6 +30,8 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
 }) => {
   const {
     selectedNodeId,
+    selectedBookmarkIds,
+    toggleBookmarkSelection,
     openBookmark,
     openContextMenu,
     openCreateFolderDialog,
@@ -43,6 +47,8 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
   const [isDropTarget, setIsDropTarget] = useState<'before' | 'after' | null>(null);
 
   const isSelected = propSelected || selectedNodeId === node.id;
+  const isChecked = selectedBookmarkIds.has(node.id);
+  const hasAnyChecked = selectedBookmarkIds.size > 0;
   const faviconSrc = getFaviconUrl(node.url, node.favicon);
   const cleanUrl = formatUrlPreview(node.url);
 
@@ -90,6 +96,10 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      toggleBookmarkSelection(node.id, e.shiftKey);
+      return;
+    }
     setSelectedNodeId(node.id);
   };
 
@@ -147,7 +157,9 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
         onAuxClick={handleAuxClick}
         onContextMenu={e => openContextMenu(e, node)}
         className={`group relative flex items-center justify-between pl-5 pr-3 py-1.5 rounded-lg text-xs transition-colors select-none cursor-pointer border ${
-          isSelected
+          isChecked
+            ? 'bg-cyan-50/70 border-cyan-300 text-slate-950 dark:bg-cyan-500/15 dark:border-cyan-500/40 dark:text-white'
+            : isSelected
             ? 'bg-blue-50 border-blue-300 text-blue-950 dark:bg-blue-600/15 dark:border-blue-500/40 dark:text-white'
             : 'border-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
         } ${
@@ -166,8 +178,32 @@ export const BookmarkItem: React.FC<BookmarkItemProps> = ({
           <GripVertical className="w-3.5 h-3.5" />
         </span>
 
-        {/* Left content: Favicon, Title, URL preview */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
+        {/* Left content: Checkbox, Favicon, Title, URL preview */}
+        <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
+          <button
+            id={`select-bookmark-${node.id}`}
+            type="button"
+            onClick={e => {
+              e.stopPropagation();
+              toggleBookmarkSelection(node.id, e.shiftKey);
+            }}
+            className={`w-4 h-4 flex items-center justify-center rounded transition-opacity shrink-0 ${
+              isChecked
+                ? 'opacity-100 text-cyan-600 dark:text-cyan-400'
+                : hasAnyChecked
+                ? 'opacity-90 text-slate-400 hover:text-cyan-600 dark:text-slate-500 dark:hover:text-cyan-400'
+                : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-cyan-600 dark:text-slate-500 dark:hover:text-cyan-400'
+            }`}
+            title={isChecked ? 'Deselect bookmark' : 'Select bookmark for bulk actions'}
+            aria-label={isChecked ? `Deselect ${node.title}` : `Select ${node.title}`}
+          >
+            {isChecked ? (
+              <CheckSquare className="w-3.5 h-3.5" />
+            ) : (
+              <Square className="w-3.5 h-3.5" />
+            )}
+          </button>
+
           {/* Favicon or fallback globe */}
           <div className="w-4 h-4 shrink-0 flex items-center justify-center rounded overflow-hidden bg-slate-100 border border-slate-200/80 dark:bg-slate-800/80 dark:border-transparent">
             {faviconSrc && !faviconError ? (

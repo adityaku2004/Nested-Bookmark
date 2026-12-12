@@ -13,6 +13,7 @@ import { ConfirmDeleteDialog } from '../Dialogs/ConfirmDeleteDialog';
 import { RenameDialog } from '../Dialogs/RenameDialog';
 import { NoteDialog } from '../Dialogs/NoteDialog';
 import { UnlockFolderDialog } from '../Dialogs/UnlockFolderDialog';
+import { BulkTagDialog } from '../Dialogs/BulkTagDialog';
 import { VaultSettingsDialog } from '../Dialogs/VaultSettingsDialog';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
 import { ToastContainer } from '../Toast/ToastContainer';
@@ -33,6 +34,9 @@ import {
   Lock,
   LockOpen,
   ArrowLeft,
+  Hash,
+  CheckSquare,
+  X,
 } from 'lucide-react';
 
 export const BookmarkManager: React.FC = () => {
@@ -51,6 +55,10 @@ export const BookmarkManager: React.FC = () => {
     setSelectedFolderId,
     openAddBookmarkDialog,
     openCreateFolderDialog,
+    openBulkTagDialog,
+    selectedBookmarkIds,
+    selectBookmarks,
+    clearBookmarkSelection,
     openContextMenu,
     openAllFolderTabs,
     theme,
@@ -207,6 +215,17 @@ export const BookmarkManager: React.FC = () => {
                   )}
 
                   <button
+                    id="subheader-bulk-tags-btn"
+                    type="button"
+                    onClick={() => openBulkTagDialog()}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                    title="Add or remove tags across multiple bookmarks"
+                  >
+                    <Hash className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                    <span className="hidden lg:inline">Bulk Tags</span>
+                  </button>
+
+                  <button
                     id="subheader-add-bookmark-btn"
                     type="button"
                     onClick={() => openAddBookmarkDialog(selectedFolderId)}
@@ -229,6 +248,59 @@ export const BookmarkManager: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Multi-Bookmark Selection Action Bar */}
+          {selectedBookmarkIds.size > 0 && (
+            <div
+              id="multi-select-action-bar"
+              className="border-b border-cyan-200 bg-cyan-50/90 dark:border-cyan-500/30 dark:bg-cyan-950/35 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 animate-in fade-in duration-100"
+            >
+              <div className="flex items-center gap-2.5">
+                <CheckSquare className="w-4 h-4 text-cyan-700 dark:text-cyan-400 shrink-0" />
+                <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
+                  {selectedBookmarkIds.size} bookmark{selectedBookmarkIds.size === 1 ? '' : 's'} selected
+                </span>
+                {activeFolderNode && !activeFolderLocking && activeFolderTotalCount > 0 && (
+                  <button
+                    id="selection-bar-select-folder-btn"
+                    type="button"
+                    onClick={() => {
+                      const folderLinks = collectFolderBookmarks(
+                        activeFolderNode,
+                        true,
+                        unlockedFolderIds
+                      ).map(b => b.id);
+                      selectBookmarks(folderLinks);
+                    }}
+                    className="text-[11px] font-medium text-cyan-800 hover:underline dark:text-cyan-300"
+                  >
+                    + Select all in &ldquo;{activeFolderNode.title}&rdquo; ({activeFolderTotalCount})
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  id="selection-bar-manage-tags-btn"
+                  type="button"
+                  onClick={() => openBulkTagDialog()}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white font-semibold transition-colors shadow-xs"
+                >
+                  <Hash className="w-3.5 h-3.5" />
+                  <span className="tabular-nums">Manage Tags ({selectedBookmarkIds.size})</span>
+                </button>
+                <button
+                  id="selection-bar-clear-btn"
+                  type="button"
+                  onClick={clearBookmarkSelection}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 font-medium transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Scrollable Tree, Focused Folder Contents, or Search Results */}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-2">
@@ -321,6 +393,7 @@ export const BookmarkManager: React.FC = () => {
       <ConfirmDeleteDialog />
       <RenameDialog />
       <NoteDialog />
+      <BulkTagDialog />
       <UnlockFolderDialog />
       <VaultSettingsDialog />
 

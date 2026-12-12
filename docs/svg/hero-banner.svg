@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 280" width="100%" role="img" aria-label="Cross-Browser Bookmark Manager v1.1.0 Live Overview Banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16" />
+      <stop offset="55%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#111c35" />
+    </linearGradient>
+    <linearGradient id="accentCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#8b5cf6" />
+    </linearGradient>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.06" />
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.55" />
+    </pattern>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <style>
+      .title { font: 700 29px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; letter-spacing: -0.4px; }
+      .subtitle { font: 400 14.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .mono { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .label { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .pulse-ring { transform-origin: 910px 140px; animation: pulseScale 3.2s ease-in-out infinite; }
+      @keyframes pulseScale {
+        0%, 100% { transform: scale(0.95); opacity: 0.45; }
+        50% { transform: scale(1.07); opacity: 0.9; }
+      }
+      .float-node { animation: floatY 4s ease-in-out infinite; }
+      @keyframes floatY {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-4px); }
+      }
+    </style>
+  </defs>
+
+  <!-- Canvas & Grid -->
+  <rect width="1100" height="280" rx="16" fill="url(#bgGrad)" />
+  <rect width="1100" height="280" rx="16" fill="url(#grid)" />
+  <rect x="0.75" y="0.75" width="1098.5" height="278.5" rx="15.5" fill="none" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Top accent bar -->
+  <rect x="44" y="34" width="76" height="4" rx="2" fill="url(#accentCyan)" />
+  <rect x="128" y="26" width="66" height="20" rx="6" fill="#0ea5e9" fill-opacity="0.16" stroke="#38bdf8" stroke-opacity="0.45" />
+  <text x="161" y="40" text-anchor="middle" class="mono" fill="#38bdf8">v1.1.0</text>
+  <rect x="204" y="26" width="124" height="20" rx="6" fill="#10b981" fill-opacity="0.14" stroke="#10b981" stroke-opacity="0.4" />
+  <text x="266" y="40" text-anchor="middle" class="mono" fill="#34d399">MANIFEST V3</text>
+
+  <!-- Title & Subtitle -->
+  <text x="44" y="88" class="title">Cross-Browser Bookmark Manager</text>
+  <text x="44" y="116" class="subtitle">100% Independent Bookmark Vault · AES-256-GCM Private Folders · Bulk Tag Manager</text>
+  <text x="44" y="138" class="subtitle">Zero native browser bookmark APIs — isolated extension storage for Chrome &amp; Firefox.</text>
+
+  <!-- Feature Badges Row -->
+  <g transform="translate(44, 166)">
+    <rect width="166" height="34" rx="8" fill="#0f172a" stroke="#1e293b" />
+    <circle cx="18" cy="17" r="5" fill="#22c55e">
+      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite" />
+    </circle>
+    <text x="31" y="21" class="label" fill="#e2e8f0">chrome-dist &amp; .zip</text>
+
+    <rect x="178" width="176" height="34" rx="8" fill="#0f172a" stroke="#1e293b" />
+    <circle cx="196" cy="17" r="5" fill="#f97316">
+      <animate attributeName="opacity" values="0.4;1;0.4" dur="2s" repeatCount="indefinite" />
+    </circle>
+    <text x="209" y="21" class="label" fill="#e2e8f0">firefox-dist &amp; .xpi</text>
+
+    <rect x="366" width="192" height="34" rx="8" fill="#0f172a" stroke="#1e293b" />
+    <circle cx="384" cy="17" r="5" fill="#a855f7">
+      <animate attributeName="opacity" values="1;0.45;1" dur="2.4s" repeatCount="indefinite" />
+    </circle>
+    <text x="397" y="21" class="label" fill="#e2e8f0">PBKDF2 + AES-GCM</text>
+
+    <rect x="570" width="154" height="34" rx="8" fill="#0f172a" stroke="#1e293b" />
+    <circle cx="588" cy="17" r="5" fill="#06b6d4">
+      <animate attributeName="opacity" values="0.5;1;0.5" dur="1.8s" repeatCount="indefinite" />
+    </circle>
+    <text x="601" y="21" class="label" fill="#e2e8f0">Bulk Tag Engine</text>
+  </g>
+
+  <!-- Live status line bottom left -->
+  <text x="44" y="238" class="mono" fill="#64748b">STORAGE: chrome.storage.local | browser.storage.local | IndexedDB   ·   NATIVE BOOKMARKS API: DISABLED</text>
+
+  <!-- Right Side Live Animated Vault Emblem -->
+  <g>
+    <!-- Concentric rings -->
+    <circle cx="910" cy="140" r="92" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-dasharray="6 6">
+      <animateTransform attributeName="transform" type="rotate" from="0 910 140" to="360 910 140" dur="28s" repeatCount="indefinite" />
+    </circle>
+    <circle cx="910" cy="140" r="74" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.35" class="pulse-ring" />
+    <circle cx="910" cy="140" r="58" fill="url(#shieldGrad)" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.6" />
+
+    <!-- Animated Data Paths into Vault Core -->
+    <path id="laneTop" d="M 754 78 Q 824 78 864 114" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4" />
+    <path id="laneMid" d="M 744 140 L 850 140" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4" />
+    <path id="laneBot" d="M 754 202 Q 824 202 864 166" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4" />
+
+    <!-- Moving packets -->
+    <circle r="3.5" fill="#22c55e" filter="url(#glow)">
+      <animateMotion dur="2.4s" repeatCount="indefinite">
+        <mpath href="#laneTop" />
+      </animateMotion>
+    </circle>
+    <circle r="3.5" fill="#38bdf8" filter="url(#glow)">
+      <animateMotion dur="2s" begin="0.5s" repeatCount="indefinite">
+        <mpath href="#laneMid" />
+      </animateMotion>
+    </circle>
+    <circle r="3.5" fill="#f97316" filter="url(#glow)">
+      <animateMotion dur="2.6s" begin="1s" repeatCount="indefinite">
+        <mpath href="#laneBot" />
+      </animateMotion>
+    </circle>
+
+    <!-- Vault Bookmark + Lock Icon inside core -->
+    <g class="float-node" transform="translate(886, 112)">
+      <path d="M 6 4 H 42 A 4 4 0 0 1 46 8 V 52 L 24 39 L 2 52 V 8 A 4 4 0 0 1 6 4 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+      <rect x="15" y="21" width="18" height="13" rx="3" fill="#38bdf8" fill-opacity="0.22" stroke="#38bdf8" stroke-width="1.6" />
+      <path d="M 19 21 V 17 A 5 5 0 0 1 29 17 V 21" fill="none" stroke="#38bdf8" stroke-width="1.6" />
+      <circle cx="24" cy="27.5" r="2" fill="#22d3ee" />
+    </g>
+
+    <!-- Orbiting micro-tags -->
+    <g transform="translate(972, 72)">
+      <rect width="74" height="22" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.55" />
+      <text x="37" y="15" text-anchor="middle" class="mono" fill="#7dd3fc">#vault</text>
+    </g>
+    <g transform="translate(982, 186)">
+      <rect width="84" height="22" rx="6" fill="#0f172a" stroke="#a855f7" stroke-opacity="0.55" />
+      <text x="42" y="15" text-anchor="middle" class="mono" fill="#d8b4fe">AES-256</text>
+    </g>
+  </g>
+</svg>
