@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookmarkPlus, FolderOpen, SearchX, Star } from 'lucide-react';
+import { BookmarkPlus, Download, FolderOpen, FolderPlus, SearchX, Star } from 'lucide-react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 
 interface EmptyStateProps {
@@ -9,7 +9,8 @@ interface EmptyStateProps {
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({ type, folderName, folderId }) => {
-  const { openAddBookmarkDialog, setSearchQuery } = useBookmarks();
+  const { openAddBookmarkDialog, openCreateFolderDialog, openImportModal, setSearchQuery } =
+    useBookmarks();
 
   if (type === 'empty-search') {
     return (
@@ -85,20 +86,40 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ type, folderName, folder
         <BookmarkPlus className="w-6 h-6" />
       </div>
       <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-200 mb-1">
-        No bookmarks yet
+        Your Bookmark Vault is empty
       </h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mb-4">
-        Save your first webpage to start building your bookmark library.
+      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mb-5 leading-relaxed">
+        Create your first folder, add a bookmark, or import existing bookmarks from Firefox, Chrome, or an HTML file.
       </p>
-      <button
-        id="empty-library-add-btn"
-        type="button"
-        onClick={() => openAddBookmarkDialog(null)}
-        className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white transition-colors shadow-xs"
-      >
-        <BookmarkPlus className="w-4 h-4" />
-        <span>Add Bookmark</span>
-      </button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <button
+          id="empty-library-add-folder-btn"
+          type="button"
+          onClick={() => openCreateFolderDialog(null)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-200 transition-colors"
+        >
+          <FolderPlus className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
+          <span>New Root Folder</span>
+        </button>
+        <button
+          id="empty-library-add-btn"
+          type="button"
+          onClick={() => openAddBookmarkDialog(null)}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white transition-colors shadow-xs"
+        >
+          <BookmarkPlus className="w-3.5 h-3.5" />
+          <span>Add Bookmark</span>
+        </button>
+        <button
+          id="empty-library-import-btn"
+          type="button"
+          onClick={() => openImportModal(null)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-200 transition-colors"
+        >
+          <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+          <span>Import Bookmarks</span>
+        </button>
+      </div>
     </div>
   );
 };

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cross-Browser Bookmark Manager",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Independent cross-browser bookmark vault for Chrome and Firefox with AES-GCM encrypted private folders, tags, notes, JSON backup, and incognito support.",
   "incognito": "spanning",
   "permissions": [

@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="./docs/svg/hero-banner.svg" alt="Cross-Browser Bookmark Manager v1.1.0 — Independent Vault & Live Overview" width="100%" />
+<img src="./docs/svg/hero-banner.svg" alt="Cross-Browser Bookmark Manager v1.2.0 — Independent Vault & Live Overview" width="100%" />
 
-# 🔖 Cross-Browser Bookmark Manager Extension (`v1.1.0`)
+# 🔖 Cross-Browser Bookmark Manager Extension (`v1.2.0`)
 
-**A 100% independent, privacy-first bookmark vault, quick-save popup, tab launcher, bulk tag manager, and AES-GCM encrypted folder manager for Google Chrome and Mozilla Firefox.**
+**A 100% independent, privacy-first bookmark vault, quick-save popup, tab launcher, import/export engine, bulk tag manager, and AES-GCM encrypted folder manager for Google Chrome and Mozilla Firefox.**
 
-[![Version 1.1.0](https://img.shields.io/badge/Version-1.1.0-0ea5e9?style=for-the-badge)](#-whats-new-in-v110)
+[![Version 1.2.0](https://img.shields.io/badge/Version-1.2.0-0ea5e9?style=for-the-badge)](#-whats-new-in-v120)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](#-building-dist-chrome-dist-and-firefox-dist)
 [![Chrome Ready](https://img.shields.io/badge/Chrome-chrome--dist-16a34a?style=for-the-badge&logo=googlechrome&logoColor=white)](#-testing-in-google-chrome--chromium-chrome-dist)
 [![Firefox Ready](https://img.shields.io/badge/Firefox-firefox--dist%20%2B%20.xpi-ea580c?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](#-testing-in-mozilla-firefox-firefox-dist--xpi)
@@ -26,7 +26,7 @@
 ## 📌 Table of Contents
 
 1. [🎬 Live Workflow Visualization](#-live-workflow-visualization)
-2. [✨ Features & What's New in `v1.1.0`](#-features--whats-new-in-v110)
+2. [✨ Features & What's New in `v1.2.0`](#-features--whats-new-in-v120)
 3. [🗄️ Independent Storage Architecture](#️-independent-storage-architecture)
 4. [🔐 Security, Crypto & Bulk Tagging Live Pipeline](#-security-crypto--bulk-tagging-live-pipeline)
 5. [🛠️ Prerequisites & Installation](#️-prerequisites--installation)
@@ -55,13 +55,18 @@
 
 ---
 
-## ✨ Features & What's New in `v1.1.0`
+## ✨ Features & What's New in `v1.2.0`
 
-### 🆕 What's New in `v1.1.0`
+### 🆕 What's New in `v1.2.0`
+- 🧹 **Zero Mock Data & Clean Empty Vault Start**:
+  - Removed all pre-populated sample folders and mock links—fresh installations start cleanly empty with direct actions to create root folders, add bookmarks, or import from your browser, plus a confirmed **Clear Vault Data** control in settings.
+- 📤 **Bookmark Export System (Root, Folders, Subfolders & Encrypted Secret Backups)**:
+  - Export the entire root folder, any selected folder, subfolder, or folder tree in **Netscape HTML**, **JSON Backup**, or password-encrypted **`.enc.json`** formats.
+  - Password verification is enforced before exporting any password-protected secret folder, with explicit include/exclude handling when exporting a root tree containing secret folders.
+- 📥 **Browser & HTML Bookmark Import Wizard**:
+  - One-click optional import from **Firefox**, **Chrome**, or exported **Netscape HTML** files with recursive folder selection, duplicate URL detection, and encrypted secret folder destination support.
 - 🏷️ **Bulk Tag Manager (`BulkTagDialog`)**:
-  - Multi-select checkboxes on tree rows and search results with **Shift+Click** range selection, **Select all in folder**, and right-click context menu shortcuts (`Manage Tags...` / `Bulk Manage Tags`).
-  - Two-pane modal to filter bookmarks by scope (`All`, `Folder`, `Selected`) and simultaneously stage **+ Add Tags** (including quick-pick vault tags) and **- Remove Tags** (with live per-selection tag counts like `#tag (3/5)`).
-  - Case-insensitive deduplication and single-pass atomic persistence across both public storage and any unlocked private AES-GCM folders.
+  - Multi-select checkboxes on tree rows and search results with **Shift+Click** range selection, **Select all in folder**, and simultaneous **+ Add Tags** / **- Remove Tags** persistence across public and unlocked secret vaults.
 
 ### Core Capabilities
 - 🗄️ **Completely Independent Bookmark Database (Zero Native Bookmark APIs)**:
@@ -307,12 +312,12 @@ npx web-ext run --source-dir firefox-dist
 ```text
 ├── docs/
 │   └── svg/                          # Live animated SVG diagrams for README
-│       ├── hero-banner.svg           # Animated v1.1.0 vault overview banner
+│       ├── hero-banner.svg           # Animated v1.2.0 vault overview banner
 │       ├── workflow-live.svg         # Animated 4-step extension working flow
 │       ├── architecture-flow.svg     # StorageProvider & isolation boundary diagram
 │       └── private-crypto-live.svg   # AES-256-GCM & Bulk Tag Manager pipeline
 ├── public/
-│   ├── manifest.json                 # Base WebExtension Manifest V3 template (v1.1.0)
+│   ├── manifest.json                 # Base WebExtension Manifest V3 template (v1.2.0)
 │   ├── background.js                 # Cross-browser MV3 context menu background worker
 │   └── icons/                        # Extension icons (Icon.png + 16/48/128px)
 ├── scripts/
@@ -343,7 +348,7 @@ npx web-ext run --source-dir firefox-dist
 │   │   │   └── indexedDBProvider.ts
 │   │   ├── bookmarkService.ts        # Normalized independent DB, AES-GCM, bulk tags & backup
 │   │   ├── browserTabService.ts      # Unified Chrome/Firefox tabs & incognito launcher
-│   │   └── seedData.ts               # Initial independent vault records
+│   │   └── seedData.ts               # Empty initial independent vault schema (zero mock data)
 │   ├── types/
 │   │   ├── bookmark.ts               # FolderRecord, LinkRecord, encrypted & backup schemas
 │   │   └── webextension.d.ts         # Scoped WebExtension API typings (storage/tabs/menus)

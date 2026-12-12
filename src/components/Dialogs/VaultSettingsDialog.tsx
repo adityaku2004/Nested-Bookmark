@@ -9,7 +9,7 @@ import {
   Upload,
   Lock,
   HardDrive,
-  RotateCcw,
+  Trash2,
   CheckCircle2,
   AlertCircle,
   KeyRound,
@@ -40,7 +40,7 @@ export const VaultSettingsDialog: React.FC = () => {
     importEncryptedDatabaseBackup,
     openImportModal,
     openExportModal,
-    resetToDefaultDatabase,
+    clearVaultDatabase,
     addToast,
   } = useBookmarks();
 
@@ -54,6 +54,7 @@ export const VaultSettingsDialog: React.FC = () => {
   const [pendingEncryptedFileName, setPendingEncryptedFileName] = useState<string>('');
   const [backupPassword, setBackupPassword] = useState<string>('');
   const [showBackupPassword, setShowBackupPassword] = useState<boolean>(false);
+  const [confirmClear, setConfirmClear] = useState<boolean>(false);
   const [busy, setBusy] = useState(false);
 
   if (!isVaultSettingsOpen) return null;
@@ -497,24 +498,49 @@ export const VaultSettingsDialog: React.FC = () => {
             </div>
           </section>
 
-          {/* Footer Reset */}
-          <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800/80">
-            <button
-              id="settings-reset-default-db-btn"
-              type="button"
-              onClick={async () => {
-                await resetToDefaultDatabase();
-                closeVaultSettingsDialog();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-900/30 dark:text-red-400 font-medium transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset to Sample Database</span>
-            </button>
+          {/* Footer Clear / Done */}
+          <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800/80 gap-2">
+            {confirmClear ? (
+              <div className="flex items-center gap-2">
+                <button
+                  id="settings-confirm-clear-vault-btn"
+                  type="button"
+                  onClick={async () => {
+                    await clearVaultDatabase();
+                    setConfirmClear(false);
+                    closeVaultSettingsDialog();
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Confirm Clear All</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(false)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 font-medium transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                id="settings-clear-vault-btn"
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-900/30 dark:text-red-400 font-medium transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Clear Vault Data</span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={closeVaultSettingsDialog}
+              onClick={() => {
+                setConfirmClear(false);
+                closeVaultSettingsDialog();
+              }}
               className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-800 dark:hover:bg-slate-700 font-medium transition-colors"
             >
               Done

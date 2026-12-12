@@ -76,10 +76,10 @@
     <text x="257" y="261" text-anchor="middle" class="mono" fill="#cbd5e1">Inactivity Auto-Lock Timer (1m - 60m) -&gt; Instant Key Wipe</text>
   </g>
 
-  <!-- RIGHT PANEL: Bulk Tag Manager (v1.1.0) -->
+  <!-- RIGHT PANEL: Bulk Tag Manager (v1.2.0) -->
   <g transform="translate(560, 24)">
     <rect width="516" height="292" rx="12" fill="#0f172a" stroke="#0891b2" stroke-opacity="0.5" stroke-width="1.5" />
-    <text x="20" y="32" class="h1">Bulk Tag Manager Workflow (v1.1.0)</text>
+    <text x="20" y="32" class="h1">Bulk Tag Manager Workflow (v1.2.0)</text>
     <text x="20" y="51" class="sub">Select multiple links and apply simultaneous tag additions &amp; removals</text>
 
     <!-- Track paths -->

@@ -241,11 +241,6 @@ export function findDefaultWritableFolderId(
     : folders.filter(f => !f.isSecret);
   const pool = accessible.length > 0 ? accessible : folders;
 
-  const preferred = pool.find(
-    f => f.id === 'folder-react' || f.id === 'root-bookmarks'
-  );
-  if (preferred) return preferred.id;
-
   return pool[0].id;
 }
 

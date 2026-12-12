@@ -5,7 +5,7 @@ import {
   BookmarkPlus,
   FolderPlus,
   SlidersHorizontal,
-  RotateCcw,
+  Trash2,
   Sun,
   Moon,
   Shield,
@@ -25,7 +25,7 @@ export const BookmarkHeader: React.FC = () => {
     storageStats,
     unlockedFolderIds,
     lockAllSecretFolders,
-    resetToDefaultDatabase,
+    clearVaultDatabase,
     expandAll,
     collapseAll,
     theme,
@@ -35,6 +35,7 @@ export const BookmarkHeader: React.FC = () => {
   } = useBookmarks();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   return (
     <header
@@ -150,7 +151,10 @@ export const BookmarkHeader: React.FC = () => {
           <button
             id="header-settings-btn"
             type="button"
-            onClick={() => setSettingsOpen(!settingsOpen)}
+            onClick={() => {
+              setSettingsOpen(!settingsOpen);
+              setConfirmClear(false);
+            }}
             className={`p-1.5 rounded-lg border transition-colors ${
               settingsOpen
                 ? 'bg-slate-100 border-slate-300 text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-white'
@@ -280,19 +284,41 @@ export const BookmarkHeader: React.FC = () => {
                 </div>
               </div>
 
-              {/* Reset Sample Database */}
-              <button
-                id="reset-mock-data-btn"
-                type="button"
-                onClick={async () => {
-                  await resetToDefaultDatabase();
-                  setSettingsOpen(false);
-                }}
-                className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 text-[11px] font-medium transition-colors"
-              >
-                <RotateCcw className="w-3 h-3 text-sky-600 dark:text-cyan-400" />
-                <span>Reset Sample Database</span>
-              </button>
+              {/* Clear Vault Data */}
+              {confirmClear ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    id="confirm-clear-vault-btn"
+                    type="button"
+                    onClick={async () => {
+                      await clearVaultDatabase();
+                      setConfirmClear(false);
+                      setSettingsOpen(false);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-rose-300 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition-colors"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Confirm Clear All</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 text-[11px] font-medium transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  id="clear-vault-data-btn"
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/20 dark:hover:bg-rose-900/30 dark:text-rose-400 text-[11px] font-medium transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Clear Vault Data</span>
+                </button>
+              )}
             </div>
           )}
         </div>

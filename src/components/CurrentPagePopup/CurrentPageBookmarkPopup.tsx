@@ -94,7 +94,7 @@ export const CurrentPageBookmarkPopup: React.FC<CurrentPageBookmarkPopupProps> =
     propTitle || (typeof document !== 'undefined' ? document.title : '') || 'New Bookmark'
   );
   const [url, setUrl] = useState(
-    propUrl || (typeof window !== 'undefined' ? window.location.href : 'https://example.com')
+    propUrl || (typeof window !== 'undefined' ? window.location.href : '')
   );
   const [activeFavicon, setActiveFavicon] = useState<string | undefined>(propFavicon);
   const [activeWindowId, setActiveWindowId] = useState<number | undefined>(undefined);

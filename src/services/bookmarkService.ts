@@ -932,12 +932,6 @@ class IndependentBookmarkService {
     if (folderMatch) {
       const { storeId, store, record } = folderMatch;
 
-      // Prevent deleting the last remaining root folder
-      const rootFolders = Object.values(db.folders).filter(f => !f.parentId);
-      if (storeId === 'public' && !record.parentId && rootFolders.length <= 1) {
-        throw new Error('Cannot delete the last remaining root folder');
-      }
-
       // If deleting a secret folder, wipe its in-memory keys & subtrees
       const purgeSubtree = (folderId: string, activeStore: RecordStore) => {
         if (this.unlockedSubtrees.has(folderId)) {
@@ -2401,7 +2395,7 @@ class IndependentBookmarkService {
     };
   }
 
-  async resetToDefaultData(): Promise<BookmarkNode[]> {
+  async clearAllData(): Promise<BookmarkNode[]> {
     const currentTheme = this.db?.settings?.theme || 'dark';
     const currentPref: StorageEngineMode = this.db?.settings?.storagePreference || 'auto';
     this.lockAllSecretFolders();

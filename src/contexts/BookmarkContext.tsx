@@ -85,7 +85,7 @@ interface BookmarkContextType {
   refreshStorageStats: () => Promise<void>;
   storagePreference: StorageEngineMode;
   setStoragePreference: (mode: StorageEngineMode) => Promise<void>;
-  resetToDefaultDatabase: () => Promise<void>;
+  clearVaultDatabase: () => Promise<void>;
   exportDatabaseBackup: () => Promise<string>;
   inspectBackupFile: (rawJson: string) => BackupInspectionResult;
   importDatabaseBackup: (
@@ -288,12 +288,10 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [selectedFolderId, setSelectedFolderId] = useState<string | null>('root-bookmarks');
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [lastPopupFolderId, setLastPopupFolderIdState] = useState<string | null>(null);
-  const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(
-    new Set(['root-bookmarks', 'folder-dev', 'folder-react', 'folder-projects'])
-  );
+  const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set());
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilter, setActiveFilter] = useState<SidebarFilter>('all');
@@ -594,16 +592,18 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     [refreshStorageStats, addToast]
   );
 
-  const resetToDefaultDatabase = useCallback(async () => {
-    const freshTree = await bookmarkService.resetToDefaultData();
+  const clearVaultDatabase = useCallback(async () => {
+    const freshTree = await bookmarkService.clearAllData();
     setTree(freshTree);
     setUnlockedFolderIds(new Set());
-    setExpandedFolderIds(new Set(['root-bookmarks', 'folder-dev', 'folder-react', 'folder-projects']));
-    setSelectedFolderId('root-bookmarks');
+    setExpandedFolderIds(new Set());
+    setSelectedFolderId(null);
     setSelectedNodeId(null);
+    setSelectedBookmarkIds(new Set());
+    clearFocusedFolder();
     await refreshStorageStats();
-    addToast('Restored default bookmark database', 'success');
-  }, [refreshStorageStats, addToast]);
+    addToast('Cleared all bookmarks and folders from vault', 'success');
+  }, [clearFocusedFolder, refreshStorageStats, addToast]);
 
   const exportDatabaseBackup = useCallback(async () => {
     return bookmarkService.exportBackupJson();
@@ -1686,7 +1686,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       refreshStorageStats,
       storagePreference,
       setStoragePreference,
-      resetToDefaultDatabase,
+      clearVaultDatabase,
       exportDatabaseBackup,
       inspectBackupFile,
       importDatabaseBackup,
@@ -1799,7 +1799,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       refreshStorageStats,
       storagePreference,
       setStoragePreference,
-      resetToDefaultDatabase,
+      clearVaultDatabase,
       exportDatabaseBackup,
       inspectBackupFile,
       importDatabaseBackup,

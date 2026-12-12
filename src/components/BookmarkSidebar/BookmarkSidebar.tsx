@@ -199,7 +199,7 @@ export const BookmarkSidebar: React.FC = () => {
                 >
                   <FolderPlus className="w-3 h-3" />
                 </button>
-                {isRoot && tree.length > 1 && (
+                {isRoot && (
                   <button
                     type="button"
                     onClick={e => {
@@ -327,7 +327,18 @@ export const BookmarkSidebar: React.FC = () => {
         </div>
 
         {tree.length === 0 ? (
-          <div className="p-4 text-center text-xs text-slate-500 italic">No folders created</div>
+          <div className="p-4 text-center space-y-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400 italic">No folders yet</p>
+            <button
+              id="sidebar-empty-new-root-btn"
+              type="button"
+              onClick={() => openCreateFolderDialog(null)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 dark:text-cyan-400 dark:bg-cyan-500/10 dark:hover:bg-cyan-500/20 dark:border-cyan-500/30 transition-colors"
+            >
+              <FolderPlus className="w-3 h-3" />
+              <span>Create Root Folder</span>
+            </button>
+          </div>
         ) : (
           tree.map((rootNode, idx) =>
             renderFolderNav(rootNode, 0, idx === tree.length - 1)
