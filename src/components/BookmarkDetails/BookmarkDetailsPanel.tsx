@@ -29,6 +29,7 @@ import {
   Hash,
   SlidersHorizontal,
   Clock,
+  Upload,
 } from 'lucide-react';
 import { CustomMetadataMap } from '../../types/bookmark';
 
@@ -63,6 +64,7 @@ export const BookmarkDetailsPanel: React.FC = () => {
     openRenameDialog,
     openDeleteDialog,
     openNoteDialog,
+    openExportModal,
     updateBookmarkNote,
     updateBookmarkTags,
     updateNodeCustomMeta,
@@ -188,15 +190,26 @@ export const BookmarkDetailsPanel: React.FC = () => {
               This secret folder is password-protected. Unlock it to view its bookmarks, subfolders, counts, and management actions.
             </p>
           </div>
-          <button
-            id="details-unlock-secret-folder-btn"
-            type="button"
-            onClick={() => openUnlockDialog(lockingAncestor)}
-            className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition-colors shadow-xs flex items-center gap-1.5"
-          >
-            <LockOpen className="w-3.5 h-3.5" />
-            <span>Unlock Secret Folder</span>
-          </button>
+          <div className="flex flex-col gap-2 w-full max-w-[200px]">
+            <button
+              id="details-unlock-secret-folder-btn"
+              type="button"
+              onClick={() => openUnlockDialog(lockingAncestor)}
+              className="w-full justify-center px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition-colors shadow-xs flex items-center gap-1.5"
+            >
+              <LockOpen className="w-3.5 h-3.5" />
+              <span>Unlock Secret Folder</span>
+            </button>
+            <button
+              id="details-export-locked-folder-btn"
+              type="button"
+              onClick={() => openExportModal(selectedNode.id)}
+              className="w-full justify-center px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-200 text-xs font-semibold transition-colors flex items-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Export Folder</span>
+            </button>
+          </div>
         </div>
       </aside>
     );
@@ -368,6 +381,18 @@ export const BookmarkDetailsPanel: React.FC = () => {
             <CornerUpRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
             <span>Move</span>
           </button>
+
+          {isFolder && (
+            <button
+              id="details-export-folder-btn"
+              type="button"
+              onClick={() => openExportModal(selectedNode.id)}
+              className="col-span-2 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 dark:text-emerald-300 font-semibold transition-colors"
+            >
+              <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Export Folder</span>
+            </button>
+          )}
 
           {!isFolder && (
             <button

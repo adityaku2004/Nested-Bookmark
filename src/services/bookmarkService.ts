@@ -2,6 +2,7 @@ import {
   BookmarkBackupEnvelope,
   BookmarkNode,
   CustomMetadataMap,
+  EncryptedBookmarkBackupEnvelope,
   ExtensionSettings,
   FolderRecord,
   IndependentBookmarkDatabase,
@@ -11,6 +12,7 @@ import {
   StorageStats,
 } from '../types/bookmark';
 import {
+  decryptJsonWithPassword,
   decryptPrivateContent,
   deriveFolderCryptoMaterial,
   encryptPrivateContent,
@@ -30,6 +32,21 @@ import {
   ImportPreviewSummary,
   ImportProgressState,
 } from './import/importTypes';
+import {
+  BackupInspectionResult,
+  buildDefaultExportFileName,
+  buildEncryptedBackupEnvelope,
+  buildJsonBackupEnvelope,
+  ExportExecutionResult,
+  ExportProgressState,
+  ExportRequest,
+  ExportScopeInspection,
+  ExportScopeType,
+  ExportSecretFolderInfo,
+  ExportTreeItem,
+  generateNetscapeBookmarkHtml,
+  normalizeExportFileName,
+} from './export/bookmarkExportService';
 
 const DATABASE_KEY = 'independent_bookmark_vault_db_v2';
 const EXTENSION_STORAGE_SOFT_LIMIT_BYTES = 3.5 * 1024 * 1024; // Offload payloads > 3.5 MB to IndexedDB
@@ -1249,6 +1266,834 @@ class IndependentBookmarkService {
       foldersImported: incomingFolderCount,
       linksImported: incomingLinkCount,
     };
+  }
+
+  inspectBackupJson(rawJson: string): BackupInspectionResult {
+    let parsed: any;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new Error('Invalid JSON backup file.');
+    }
+
+    if (parsed?.format === 'independent-bookmark-vault-encrypted') {
+      return {
+        format: 'independent-bookmark-vault-encrypted',
+        isEncrypted: true,
+        exportedAt: parsed?.metadata?.exportedAt,
+        metadata: parsed?.metadata,
+      };
+    }
+
+    if (parsed?.format === 'independent-bookmark-vault' && parsed?.database) {
+      return {
+        format: 'independent-bookmark-vault',
+        isEncrypted: false,
+        exportedAt: parsed?.exportedAt,
+        metadata: parsed?.exportScope,
+      };
+    }
+
+    if (isValidDatabase(parsed)) {
+      return {
+        format: 'raw-database',
+        isEncrypted: false,
+      };
+    }
+
+    throw new Error('Unsupported backup file format.');
+  }
+
+  async importEncryptedBackupJson(
+    rawJson: string,
+    password: string,
+    mode: 'replace' | 'merge' = 'replace'
+  ): Promise<{ foldersImported: number; linksImported: number }> {
+    let parsed: EncryptedBookmarkBackupEnvelope;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new Error('Invalid encrypted backup JSON file.');
+    }
+
+    if (parsed?.format !== 'independent-bookmark-vault-encrypted') {
+      throw new Error('Not a valid encrypted bookmark vault file.');
+    }
+
+    const decryptedEnvelope = await decryptJsonWithPassword<BookmarkBackupEnvelope>(parsed, password);
+    return this.importBackupJson(JSON.stringify(decryptedEnvelope), mode);
+  }
+
+  /**
+   * Locates a folder across db, unlocked subtrees, and optionally supplied transient decrypted stores.
+   * Does not mutate live lock states or persistent storage.
+   */
+  private findFolderAcrossStores(
+    folderId: string,
+    extraStores?: Map<string, RecordStore>
+  ): { storeId: 'public' | string; store: RecordStore; record: FolderRecord } | null {
+    const standard = this.locateFolderRecord(folderId);
+    if (standard) return standard;
+
+    if (extraStores) {
+      for (const [storeId, store] of extraStores.entries()) {
+        if (store.folders[folderId]) {
+          return { storeId, store, record: store.folders[folderId] };
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Builds the full path to a folder (used for displaying which secret folders live inside an export scope).
+   */
+  private getFolderPathTitle(
+    folderId: string,
+    extraStores?: Map<string, RecordStore>
+  ): { path: string; depth: number; parentSecretId: string | null } {
+    const names: string[] = [];
+    let currentId: string | null = folderId;
+    let firstSecretAncestor: string | null = null;
+    const visited = new Set<string>();
+
+    while (currentId && !visited.has(currentId)) {
+      visited.add(currentId);
+      const match = this.findFolderAcrossStores(currentId, extraStores);
+      if (!match) break;
+      names.unshift(match.record.title);
+      if (match.record.id !== folderId && match.record.isSecret && !firstSecretAncestor) {
+        firstSecretAncestor = match.record.id;
+      }
+      currentId = match.record.parentId ?? null;
+    }
+
+    return {
+      path: names.join(' / '),
+      depth: Math.max(0, names.length - 1),
+      parentSecretId: firstSecretAncestor,
+    };
+  }
+
+  /**
+   * Transiently decrypts any password-verified secret stores reachable in memory (never mutates live lock state).
+   */
+  private async buildVerifiedEphemeralStores(
+    verifiedPasswords: Record<string, string>
+  ): Promise<{
+    stores: Map<string, RecordStore>;
+    keys: Map<string, CryptoKey>;
+  }> {
+    const db = await this.ensureDatabaseLoaded();
+    const stores = new Map<string, RecordStore>();
+    const keys = new Map<string, CryptoKey>();
+
+    // Iteratively resolve parent secret folders first so nested secret subfolders can also be unlocked
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+
+      const candidateFolders: FolderRecord[] = [
+        ...Object.values(db.folders),
+        ...Array.from(this.unlockedSubtrees.values()).flatMap(s => Object.values(s.folders)),
+        ...Array.from(stores.values()).flatMap(s => Object.values(s.folders)),
+      ];
+
+      for (const folder of candidateFolders) {
+        if (!folder.isSecret || stores.has(folder.id)) continue;
+        const pwd = verifiedPasswords[folder.id];
+        if (!pwd) continue;
+
+        const aesKey = await verifyAndDeriveFolderKey(pwd, folder.kdf);
+        if (!aesKey) continue;
+
+        const existingUnlocked = this.unlockedSubtrees.get(folder.id);
+        const content: PrivateFolderDecryptedContent = existingUnlocked
+          ? cloneRecord(existingUnlocked)
+          : await decryptPrivateContent(folder.encryptedPayload, aesKey);
+
+        stores.set(folder.id, content);
+        keys.set(folder.id, aesKey);
+        progressed = true;
+      }
+    }
+
+    return { stores, keys };
+  }
+
+  async verifySecretFolderPassword(
+    folderId: string,
+    password: string,
+    alreadyVerifiedPasswords: Record<string, string> = {}
+  ): Promise<boolean> {
+    await this.ensureDatabaseLoaded();
+    if (!password) return false;
+
+    const ephemeral = await this.buildVerifiedEphemeralStores(alreadyVerifiedPasswords);
+    try {
+      const match = this.findFolderAcrossStores(folderId, ephemeral.stores);
+      if (!match || !match.record.isSecret) {
+        return false;
+      }
+
+      const aesKey = await verifyAndDeriveFolderKey(password, match.record.kdf);
+      if (!aesKey) {
+        return false;
+      }
+
+      // Also ensure decryption succeeds cleanly so corrupted vaults cannot pass silently
+      if (!this.unlockedSubtrees.has(folderId)) {
+        await decryptPrivateContent(match.record.encryptedPayload, aesKey);
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      ephemeral.stores.clear();
+      ephemeral.keys.clear();
+    }
+  }
+
+  async inspectExportScope(params: {
+    scopeType: ExportScopeType;
+    targetFolderId: string | null;
+    includeSubfolders: boolean;
+    verifiedSecretPasswords?: Record<string, string>;
+    format?: ExportRequest['format'];
+  }): Promise<ExportScopeInspection> {
+    const db = await this.ensureDatabaseLoaded();
+    const format = params.format || 'html';
+    const verifiedPasswords = params.verifiedSecretPasswords || {};
+    const ephemeral = await this.buildVerifiedEphemeralStores(verifiedPasswords);
+
+    try {
+      const effectiveTargetId =
+        params.scopeType === 'entire_root' ? null : params.targetFolderId;
+
+      let targetRecord: FolderRecord | null = null;
+      let targetEnclosingSecret: FolderRecord | null = null;
+      if (effectiveTargetId) {
+        const located = this.findFolderAcrossStores(effectiveTargetId, ephemeral.stores);
+        if (!located) {
+          throw new Error('Selected export folder was not found.');
+        }
+        targetRecord = located.record;
+        if (located.storeId !== 'public' && located.storeId !== targetRecord.id) {
+          const ancestorMatch = this.findFolderAcrossStores(located.storeId, ephemeral.stores);
+          if (ancestorMatch?.record.isSecret) {
+            targetEnclosingSecret = ancestorMatch.record;
+          }
+        }
+      }
+
+      const targetIsSecret = Boolean(targetRecord?.isSecret || targetEnclosingSecret);
+      const isTargetSubfolder = Boolean(targetRecord && targetRecord.parentId !== null);
+      const effectiveIncludeSubfolders =
+        params.scopeType === 'entire_root' ? true : params.includeSubfolders;
+
+      let publicFolderCount = 0;
+      let publicBookmarkCount = 0;
+      let totalFolders = 0;
+      let totalBookmarks = 0;
+      const secretFolders: ExportSecretFolderInfo[] = [];
+      const seenSecretIds = new Set<string>();
+
+      if (targetEnclosingSecret && !seenSecretIds.has(targetEnclosingSecret.id)) {
+        seenSecretIds.add(targetEnclosingSecret.id);
+        const pathInfo = this.getFolderPathTitle(targetEnclosingSecret.id, ephemeral.stores);
+        secretFolders.push({
+          id: targetEnclosingSecret.id,
+          title: targetEnclosingSecret.title,
+          path: pathInfo.path || targetEnclosingSecret.title,
+          depth: pathInfo.depth,
+          isCurrentlyUnlockedInSession: this.unlockedKeys.has(targetEnclosingSecret.id),
+          isDirectTarget: true,
+          parentSecretId: pathInfo.parentSecretId,
+        });
+      }
+
+      const inspectFolderSubtree = (
+        folder: FolderRecord,
+        store: RecordStore,
+        depth: number,
+        insideSecret: boolean
+      ) => {
+        if (folder.isSecret) {
+          if (!seenSecretIds.has(folder.id)) {
+            seenSecretIds.add(folder.id);
+            const pathInfo = this.getFolderPathTitle(folder.id, ephemeral.stores);
+            secretFolders.push({
+              id: folder.id,
+              title: folder.title,
+              path: pathInfo.path || folder.title,
+              depth: pathInfo.depth,
+              isCurrentlyUnlockedInSession: this.unlockedKeys.has(folder.id),
+              isDirectTarget: folder.id === effectiveTargetId,
+              parentSecretId: pathInfo.parentSecretId,
+            });
+          }
+
+          totalFolders++;
+          const secretStore = ephemeral.stores.get(folder.id);
+          if (!secretStore) {
+            // Unverified secret folder: do not leak inner bookmark counts
+            return;
+          }
+
+          const innerSiblings = this.getSiblingsSorted(secretStore, folder.id);
+          for (const sib of innerSiblings) {
+            if (sib.kind === 'bookmark') {
+              totalBookmarks++;
+            } else if (effectiveIncludeSubfolders || folder.id === effectiveTargetId) {
+              const childFolder = secretStore.folders[sib.id];
+              if (childFolder && (effectiveIncludeSubfolders || depth === 0)) {
+                inspectFolderSubtree(childFolder, secretStore, depth + 1, true);
+              }
+            }
+          }
+          return;
+        }
+
+        totalFolders++;
+        if (!insideSecret) {
+          publicFolderCount++;
+        }
+
+        const siblings = this.getSiblingsSorted(store, folder.id);
+        for (const sib of siblings) {
+          if (sib.kind === 'bookmark') {
+            totalBookmarks++;
+            if (!insideSecret) {
+              publicBookmarkCount++;
+            }
+          } else if (effectiveIncludeSubfolders) {
+            const childFolder = store.folders[sib.id];
+            if (childFolder) {
+              inspectFolderSubtree(childFolder, store, depth + 1, insideSecret);
+            }
+          }
+        }
+      };
+
+      if (!targetRecord) {
+        const rootSiblings = this.getSiblingsSorted(db, null);
+        for (const sib of rootSiblings) {
+          if (sib.kind === 'bookmark') {
+            totalBookmarks++;
+            publicBookmarkCount++;
+          } else {
+            const rootFolder = db.folders[sib.id];
+            if (rootFolder) {
+              inspectFolderSubtree(rootFolder, db, 0, false);
+            }
+          }
+        }
+      } else {
+        const match = this.findFolderAcrossStores(targetRecord.id, ephemeral.stores)!;
+        inspectFolderSubtree(match.record, match.store, 0, Boolean(match.record.isSecret));
+      }
+
+      const targetTitle = targetRecord ? targetRecord.title : 'Root Bookmarks';
+      const nestedFolders = Math.max(0, totalFolders - (targetRecord ? 1 : 0));
+
+      return {
+        scopeType: targetRecord
+          ? isTargetSubfolder
+            ? 'selected_subfolder'
+            : 'selected_folder'
+          : 'entire_root',
+        targetFolderId: targetRecord?.id ?? null,
+        targetFolderTitle: targetTitle,
+        targetIsSecret,
+        isTargetSubfolder,
+        includeSubfolders: effectiveIncludeSubfolders,
+        totalFolders,
+        totalBookmarks,
+        nestedFolders,
+        publicFolderCount,
+        publicBookmarkCount,
+        secretFolders,
+        hasSecretFolders: secretFolders.length > 0,
+        suggestedFileName: buildDefaultExportFileName(
+          targetRecord ? 'selected_folder' : 'entire_root',
+          targetTitle,
+          format
+        ),
+      };
+    } finally {
+      ephemeral.stores.clear();
+      ephemeral.keys.clear();
+    }
+  }
+
+  async executeBookmarkExport(
+    request: ExportRequest,
+    onProgress?: (progress: ExportProgressState) => void
+  ): Promise<ExportExecutionResult> {
+    const db = await this.ensureDatabaseLoaded();
+    const yieldToUi = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    const emit = (state: ExportProgressState) => {
+      onProgress?.(state);
+    };
+
+    emit({
+      phase: 'preparing',
+      percent: 4,
+      foldersProcessed: 0,
+      totalFolders: 0,
+      bookmarksProcessed: 0,
+      totalBookmarks: 0,
+      currentLabel: 'Inspecting export scope...',
+    });
+    await yieldToUi();
+
+    const effectiveTargetId =
+      request.scopeType === 'entire_root' ? null : request.targetFolderId;
+    const includeSubfolders =
+      request.scopeType === 'entire_root' ? true : request.includeSubfolders;
+
+    // Verify all provided secret passwords independently (without trusting session unlock state alone)
+    emit({
+      phase: 'verifying',
+      percent: 10,
+      foldersProcessed: 0,
+      totalFolders: 0,
+      bookmarksProcessed: 0,
+      totalBookmarks: 0,
+      currentLabel: 'Checking secret folder authentication...',
+    });
+    await yieldToUi();
+
+    const verifiedKeys = new Map<string, CryptoKey>();
+    const ephemeralStores = new Map<string, RecordStore>();
+
+    try {
+      // Resolve verified secret subtrees iteratively (supports nested secret folders)
+      let resolvedMore = true;
+      while (resolvedMore) {
+        resolvedMore = false;
+        const allKnownFolders: FolderRecord[] = [
+          ...Object.values(db.folders),
+          ...Array.from(this.unlockedSubtrees.values()).flatMap(s => Object.values(s.folders)),
+          ...Array.from(ephemeralStores.values()).flatMap(s => Object.values(s.folders)),
+        ];
+
+        for (const folder of allKnownFolders) {
+          if (!folder.isSecret || ephemeralStores.has(folder.id)) continue;
+          const pwd = request.secretFolderPasswords[folder.id];
+          if (!pwd) continue;
+
+          const aesKey = await verifyAndDeriveFolderKey(pwd, folder.kdf);
+          if (!aesKey) {
+            throw new Error(`Incorrect password for secret folder "${folder.title}".`);
+          }
+
+          const inMemory = this.unlockedSubtrees.get(folder.id);
+          const content = inMemory
+            ? cloneRecord(inMemory)
+            : await decryptPrivateContent(folder.encryptedPayload, aesKey);
+
+          verifiedKeys.set(folder.id, aesKey);
+          ephemeralStores.set(folder.id, content);
+          resolvedMore = true;
+        }
+      }
+
+      if (request.format === 'encrypted_json') {
+        if (!request.encryptedBackupPassword || request.encryptedBackupPassword.length < 4) {
+          throw new Error('Backup encryption password must be at least 4 characters long.');
+        }
+      }
+
+      let excludedSecretCount = 0;
+      let includesSecrets = false;
+
+      let targetMatch: { storeId: 'public' | string; store: RecordStore; record: FolderRecord } | null =
+        null;
+      if (effectiveTargetId) {
+        targetMatch = this.findFolderAcrossStores(effectiveTargetId, ephemeralStores);
+        if (!targetMatch) {
+          throw new Error('Selected export folder no longer exists or is inside a locked secret folder.');
+        }
+        if (targetMatch.storeId !== 'public' && targetMatch.storeId !== targetMatch.record.id) {
+          const enclosingSecret = this.findFolderAcrossStores(targetMatch.storeId, ephemeralStores);
+          if (enclosingSecret?.record.isSecret) {
+            if (!verifiedKeys.has(enclosingSecret.record.id)) {
+              throw new Error(
+                `Password verification is required for parent secret folder "${enclosingSecret.record.title}".`
+              );
+            }
+            if (
+              (request.format === 'html' || request.format === 'json') &&
+              !request.allowPlaintextSecrets
+            ) {
+              throw new Error(
+                'Explicit plaintext export confirmation is required to export bookmarks from a secret folder into HTML or unencrypted JSON.'
+              );
+            }
+            includesSecrets = true;
+          }
+        }
+      }
+
+      // Build ordered export tree + flat Record maps cleanly while respecting exclusion & verification rules
+      const exportedFolders: Record<string, FolderRecord> = {};
+      const exportedLinks: Record<string, LinkRecord> = {};
+
+      const collectTreeFolder = async (
+        folder: FolderRecord,
+        sourceStore: RecordStore,
+        exportParentId: string | null,
+        isDirectTarget: boolean,
+        insideSecretContainer: boolean
+      ): Promise<ExportTreeItem | null> => {
+        if (folder.isSecret) {
+          const hasVerified = verifiedKeys.has(folder.id) && ephemeralStores.has(folder.id);
+          if (!hasVerified) {
+            if (request.excludeSecretFolders && !isDirectTarget) {
+              excludedSecretCount++;
+              return null;
+            }
+            throw new Error(
+              `Password verification is required before exporting secret folder "${folder.title}".`
+            );
+          }
+
+          if (
+            (request.format === 'html' || request.format === 'json') &&
+            !request.allowPlaintextSecrets
+          ) {
+            throw new Error(
+              'Explicit plaintext export confirmation is required to export secret bookmarks into HTML or unencrypted JSON.'
+            );
+          }
+
+          includesSecrets = true;
+          const secretStore = ephemeralStores.get(folder.id)!;
+          const children: ExportTreeItem[] = [];
+          const innerSiblings = this.getSiblingsSorted(secretStore, folder.id);
+
+          const filteredSecretSubtree: PrivateFolderDecryptedContent = {
+            folders: {},
+            links: {},
+          };
+
+          for (const sib of innerSiblings) {
+            if (sib.kind === 'bookmark') {
+              const link = secretStore.links[sib.id];
+              if (!link) continue;
+              const linkCopy = cloneRecord(link);
+              children.push({ kind: 'bookmark', link: linkCopy });
+              if (request.format === 'encrypted_json') {
+                filteredSecretSubtree.links[linkCopy.id] = linkCopy;
+              } else {
+                exportedLinks[linkCopy.id] = linkCopy;
+              }
+            } else if (includeSubfolders) {
+              const childFolder = secretStore.folders[sib.id];
+              if (!childFolder) continue;
+
+              const childItem = await collectTreeFolder(
+                childFolder,
+                secretStore,
+                folder.id,
+                false,
+                request.format === 'encrypted_json'
+              );
+              if (childItem) {
+                children.push(childItem);
+              }
+            }
+          }
+
+          if (request.format === 'encrypted_json') {
+            const copyPlainIntoSecretSubtree = (items: ExportTreeItem[]) => {
+              for (const item of items) {
+                if (item.kind === 'bookmark' && item.link) {
+                  filteredSecretSubtree.links[item.link.id] = item.link;
+                } else if (item.kind === 'folder' && item.folder) {
+                  filteredSecretSubtree.folders[item.folder.id] = item.folder;
+                  if (!item.folder.isSecret && item.children) {
+                    copyPlainIntoSecretSubtree(item.children);
+                  }
+                }
+              }
+            };
+            copyPlainIntoSecretSubtree(children);
+
+            const aesKey = verifiedKeys.get(folder.id)!;
+            const repackedFolder: FolderRecord = {
+              ...cloneRecord(folder),
+              parentId: exportParentId,
+              encryptedPayload: await encryptPrivateContent(filteredSecretSubtree, aesKey),
+            };
+
+            if (!insideSecretContainer) {
+              exportedFolders[repackedFolder.id] = repackedFolder;
+            }
+            return {
+              kind: 'folder',
+              folder: repackedFolder,
+              children,
+            };
+          }
+
+          // Plaintext JSON / HTML after explicit authentication & acknowledgment
+          const plainFolderCopy: FolderRecord = {
+            ...cloneRecord(folder),
+            parentId: exportParentId,
+            isSecret: undefined,
+            kdf: undefined,
+            encryptedPayload: undefined,
+          };
+          exportedFolders[plainFolderCopy.id] = plainFolderCopy;
+          return {
+            kind: 'folder',
+            folder: plainFolderCopy,
+            children,
+          };
+        }
+
+        // Normal (non-secret) folder
+        const folderCopy: FolderRecord = {
+          ...cloneRecord(folder),
+          parentId: exportParentId,
+        };
+        if (!insideSecretContainer) {
+          exportedFolders[folderCopy.id] = folderCopy;
+        }
+
+        const children: ExportTreeItem[] = [];
+        const siblings = this.getSiblingsSorted(sourceStore, folder.id);
+        for (const sib of siblings) {
+          if (sib.kind === 'bookmark') {
+            const link = sourceStore.links[sib.id];
+            if (!link) continue;
+            const linkCopy = cloneRecord(link);
+            children.push({ kind: 'bookmark', link: linkCopy });
+            if (!insideSecretContainer) {
+              exportedLinks[linkCopy.id] = linkCopy;
+            }
+          } else if (includeSubfolders) {
+            const childFolder = sourceStore.folders[sib.id];
+            if (!childFolder) continue;
+            const childItem = await collectTreeFolder(
+              childFolder,
+              sourceStore,
+              folder.id,
+              false,
+              insideSecretContainer
+            );
+            if (childItem) children.push(childItem);
+          }
+        }
+
+        return {
+          kind: 'folder',
+          folder: folderCopy,
+          children,
+        };
+      };
+
+      const treeItems: ExportTreeItem[] = [];
+
+      emit({
+        phase: 'collecting',
+        percent: 25,
+        foldersProcessed: 0,
+        totalFolders: 0,
+        bookmarksProcessed: 0,
+        totalBookmarks: 0,
+        currentLabel: 'Collecting folders and bookmarks...',
+      });
+      await yieldToUi();
+
+      if (!targetMatch) {
+        const rootSiblings = this.getSiblingsSorted(db, null);
+        for (const sib of rootSiblings) {
+          if (sib.kind === 'bookmark') {
+            const link = db.links[sib.id];
+            if (!link) continue;
+            const linkCopy = cloneRecord(link);
+            treeItems.push({ kind: 'bookmark', link: linkCopy });
+            exportedLinks[linkCopy.id] = linkCopy;
+          } else {
+            const rootFolder = db.folders[sib.id];
+            if (!rootFolder) continue;
+            const item = await collectTreeFolder(rootFolder, db, null, false, false);
+            if (item) treeItems.push(item);
+          }
+        }
+      } else {
+        const item = await collectTreeFolder(
+          targetMatch.record,
+          targetMatch.store,
+          null,
+          true,
+          false
+        );
+        if (item) treeItems.push(item);
+      }
+
+      // Count exact exported folders & bookmarks recursively across treeItems
+      let totalFolders = 0;
+      let totalBookmarks = 0;
+      const countTree = (entries: ExportTreeItem[]) => {
+        for (const e of entries) {
+          if (e.kind === 'folder') {
+            totalFolders++;
+            if (e.children) countTree(e.children);
+          } else if (e.kind === 'bookmark') {
+            totalBookmarks++;
+          }
+        }
+      };
+      countTree(treeItems);
+
+      const scopeTitle = targetMatch ? targetMatch.record.title : 'Root Bookmarks';
+      const resolvedScopeType: ExportScopeType = targetMatch
+        ? targetMatch.record.parentId !== null
+          ? 'selected_subfolder'
+          : 'selected_folder'
+        : 'entire_root';
+
+      const defaultName = buildDefaultExportFileName(
+        resolvedScopeType,
+        scopeTitle,
+        request.format
+      );
+      const fileName = normalizeExportFileName(
+        request.fileName || defaultName,
+        request.format
+      );
+
+      let content = '';
+      let mimeType = 'application/json';
+
+      if (request.format === 'html') {
+        mimeType = 'text/html;charset=utf-8';
+        emit({
+          phase: 'formatting',
+          percent: 40,
+          foldersProcessed: 0,
+          totalFolders,
+          bookmarksProcessed: 0,
+          totalBookmarks,
+          currentLabel: 'Generating Netscape Bookmark HTML...',
+        });
+        await yieldToUi();
+
+        content = await generateNetscapeBookmarkHtml(treeItems, {
+          headingTitle: targetMatch ? targetMatch.record.title : 'Bookmarks',
+          totalFolders,
+          totalBookmarks,
+          onProgress: (foldersProcessed, bookmarksProcessed, label) => {
+            const totalUnits = Math.max(1, totalFolders + totalBookmarks);
+            const pct = Math.min(96, 40 + Math.round(((foldersProcessed + bookmarksProcessed) / totalUnits) * 55));
+            emit({
+              phase: 'formatting',
+              percent: pct,
+              foldersProcessed,
+              totalFolders,
+              bookmarksProcessed,
+              totalBookmarks,
+              currentLabel: label,
+            });
+          },
+        });
+      } else if (request.format === 'json') {
+        mimeType = 'application/json;charset=utf-8';
+        emit({
+          phase: 'formatting',
+          percent: 65,
+          foldersProcessed: totalFolders,
+          totalFolders,
+          bookmarksProcessed: totalBookmarks,
+          totalBookmarks,
+          currentLabel: 'Serializing JSON backup...',
+        });
+        await yieldToUi();
+
+        const envelope = buildJsonBackupEnvelope({
+          folders: exportedFolders,
+          links: exportedLinks,
+          settings: db.settings,
+          dbCreatedAt: db.createdAt,
+          scopeType: resolvedScopeType,
+          rootFolderId: targetMatch ? targetMatch.record.id : null,
+          scopeLabel: scopeTitle,
+          includeSubfolders,
+          includesSecrets,
+        });
+        content = JSON.stringify(envelope, null, 2);
+      } else {
+        mimeType = 'application/json;charset=utf-8';
+        emit({
+          phase: 'encrypting',
+          percent: 72,
+          foldersProcessed: totalFolders,
+          totalFolders,
+          bookmarksProcessed: totalBookmarks,
+          totalBookmarks,
+          currentLabel: 'Encrypting backup with AES-256-GCM...',
+        });
+        await yieldToUi();
+
+        const plainEnvelope = buildJsonBackupEnvelope({
+          folders: exportedFolders,
+          links: exportedLinks,
+          settings: db.settings,
+          dbCreatedAt: db.createdAt,
+          scopeType: resolvedScopeType,
+          rootFolderId: targetMatch ? targetMatch.record.id : null,
+          scopeLabel: scopeTitle,
+          includeSubfolders,
+          includesSecrets,
+        });
+
+        const encryptedEnvelope = await buildEncryptedBackupEnvelope(
+          plainEnvelope,
+          request.encryptedBackupPassword!,
+          {
+            scopeLabel: scopeTitle,
+            scopeType: resolvedScopeType,
+            includeSubfolders,
+            folderCount: totalFolders,
+            bookmarkCount: totalBookmarks,
+            includesSecrets,
+          }
+        );
+
+        content = JSON.stringify(encryptedEnvelope, null, 2);
+      }
+
+      emit({
+        phase: 'completed',
+        percent: 100,
+        foldersProcessed: totalFolders,
+        totalFolders,
+        bookmarksProcessed: totalBookmarks,
+        totalBookmarks,
+        currentLabel: 'Export ready for download',
+      });
+
+      const byteSize = new TextEncoder().encode(content).byteLength;
+      return {
+        format: request.format,
+        fileName,
+        mimeType,
+        content,
+        byteSize,
+        folderCount: totalFolders,
+        bookmarkCount: totalBookmarks,
+        includesSecrets,
+        excludedSecretCount,
+      };
+    } finally {
+      verifiedKeys.clear();
+      ephemeralStores.clear();
+    }
   }
 
   async getExistingAccessibleNormalizedUrls(): Promise<Set<string>> {

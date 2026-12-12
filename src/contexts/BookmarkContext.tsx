@@ -27,6 +27,14 @@ import {
   ImportProgressState,
 } from '../services/import/importTypes';
 import {
+  BackupInspectionResult,
+  ExportExecutionResult,
+  ExportProgressState,
+  ExportRequest,
+  ExportScopeInspection,
+  ExportScopeType,
+} from '../services/export/bookmarkExportService';
+import {
   findNodeById,
   searchTree,
   isDescendant,
@@ -79,10 +87,32 @@ interface BookmarkContextType {
   setStoragePreference: (mode: StorageEngineMode) => Promise<void>;
   resetToDefaultDatabase: () => Promise<void>;
   exportDatabaseBackup: () => Promise<string>;
+  inspectBackupFile: (rawJson: string) => BackupInspectionResult;
   importDatabaseBackup: (
     rawJson: string,
     mode: 'replace' | 'merge'
   ) => Promise<{ foldersImported: number; linksImported: number }>;
+  importEncryptedDatabaseBackup: (
+    rawJson: string,
+    password: string,
+    mode: 'replace' | 'merge'
+  ) => Promise<{ foldersImported: number; linksImported: number }>;
+  inspectExportScope: (params: {
+    scopeType: ExportScopeType;
+    targetFolderId: string | null;
+    includeSubfolders: boolean;
+    verifiedSecretPasswords?: Record<string, string>;
+    format?: ExportRequest['format'];
+  }) => Promise<ExportScopeInspection>;
+  verifyExportFolderPassword: (
+    folderId: string,
+    password: string,
+    alreadyVerifiedPasswords?: Record<string, string>
+  ) => Promise<boolean>;
+  executeBookmarkExport: (
+    request: ExportRequest,
+    onProgress?: (progress: ExportProgressState) => void
+  ) => Promise<ExportExecutionResult>;
   getVaultNormalizedUrls: () => Promise<Set<string>>;
   executeBrowserBookmarkImport: (
     preview: ImportPreviewSummary,
@@ -201,8 +231,15 @@ interface BookmarkContextType {
 
   // Browser Bookmark Import Wizard Dialog
   isImportModalOpen: boolean;
-  openImportModal: () => void;
+  importDefaultDestinationId: string | null;
+  openImportModal: (defaultDestinationId?: string | null) => void;
   closeImportModal: () => void;
+
+  // Bookmark Export Dialog (Root, Folders, Subfolders & Secret Folders)
+  isExportModalOpen: boolean;
+  exportInitialFolderId: string | null;
+  openExportModal: (folderId?: string | null) => void;
+  closeExportModal: () => void;
 
   // Private Folder Lock / Unlock & Auto-Lock
   unlockedFolderIds: Set<string>;
@@ -355,6 +392,9 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
   const [isBulkTagOpen, setIsBulkTagOpen] = useState<boolean>(false);
   const [isVaultSettingsOpen, setIsVaultSettingsOpen] = useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
+  const [importDefaultDestinationId, setImportDefaultDestinationId] = useState<string | null>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
+  const [exportInitialFolderId, setExportInitialFolderId] = useState<string | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState<boolean>(false);
 
   // Multi-select bookmark state
@@ -569,6 +609,10 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     return bookmarkService.exportBackupJson();
   }, []);
 
+  const inspectBackupFile = useCallback((rawJson: string) => {
+    return bookmarkService.inspectBackupJson(rawJson);
+  }, []);
+
   const importDatabaseBackup = useCallback(
     async (rawJson: string, mode: 'replace' | 'merge') => {
       const result = await bookmarkService.importBackupJson(rawJson, mode);
@@ -580,6 +624,68 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       return result;
     },
     [refreshTree, addToast]
+  );
+
+  const importEncryptedDatabaseBackup = useCallback(
+    async (rawJson: string, password: string, mode: 'replace' | 'merge') => {
+      const result = await bookmarkService.importEncryptedBackupJson(rawJson, password, mode);
+      await refreshTree();
+      addToast(
+        `Decrypted & restored ${result.foldersImported} folder${
+          result.foldersImported === 1 ? '' : 's'
+        } and ${result.linksImported} link${result.linksImported === 1 ? '' : 's'}`,
+        'success'
+      );
+      return result;
+    },
+    [refreshTree, addToast]
+  );
+
+  const inspectExportScope = useCallback(
+    (params: {
+      scopeType: ExportScopeType;
+      targetFolderId: string | null;
+      includeSubfolders: boolean;
+      verifiedSecretPasswords?: Record<string, string>;
+      format?: ExportRequest['format'];
+    }) => {
+      return bookmarkService.inspectExportScope(params);
+    },
+    []
+  );
+
+  const verifyExportFolderPassword = useCallback(
+    (
+      folderId: string,
+      password: string,
+      alreadyVerifiedPasswords?: Record<string, string>
+    ) => {
+      return bookmarkService.verifySecretFolderPassword(
+        folderId,
+        password,
+        alreadyVerifiedPasswords
+      );
+    },
+    []
+  );
+
+  const executeBookmarkExport = useCallback(
+    async (
+      request: ExportRequest,
+      onProgress?: (progress: ExportProgressState) => void
+    ): Promise<ExportExecutionResult> => {
+      const result = await bookmarkService.executeBookmarkExport(request, onProgress);
+      addToast(
+        `Exported ${result.bookmarkCount} bookmark${
+          result.bookmarkCount === 1 ? '' : 's'
+        } across ${result.folderCount} folder${
+          result.folderCount === 1 ? '' : 's'
+        } (${result.fileName})`,
+        'success'
+      );
+      return result;
+    },
+    [addToast]
   );
 
   const getVaultNormalizedUrls = useCallback(async () => {
@@ -1062,14 +1168,34 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     setIsVaultSettingsOpen(false);
   }, []);
 
-  const openImportModal = useCallback(() => {
-    setIsVaultSettingsOpen(false);
-    closeContextMenu();
-    setIsImportModalOpen(true);
-  }, [closeContextMenu]);
+  const openImportModal = useCallback(
+    (defaultDestinationId?: string | null) => {
+      setIsVaultSettingsOpen(false);
+      closeContextMenu();
+      setImportDefaultDestinationId(
+        defaultDestinationId !== undefined ? defaultDestinationId : selectedFolderId
+      );
+      setIsImportModalOpen(true);
+    },
+    [closeContextMenu, selectedFolderId]
+  );
 
   const closeImportModal = useCallback(() => {
     setIsImportModalOpen(false);
+  }, []);
+
+  const openExportModal = useCallback(
+    (folderId?: string | null) => {
+      setIsVaultSettingsOpen(false);
+      closeContextMenu();
+      setExportInitialFolderId(folderId !== undefined ? folderId : null);
+      setIsExportModalOpen(true);
+    },
+    [closeContextMenu]
+  );
+
+  const closeExportModal = useCallback(() => {
+    setIsExportModalOpen(false);
   }, []);
 
   // CRUD Implementations
@@ -1502,6 +1628,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
         closeUnlockDialog();
         closeVaultSettingsDialog();
         closeImportModal();
+        closeExportModal();
       }
 
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
@@ -1524,6 +1651,7 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
     closeUnlockDialog,
     closeVaultSettingsDialog,
     closeImportModal,
+    closeExportModal,
     openAddBookmarkDialog,
   ]);
 
@@ -1560,7 +1688,12 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       setStoragePreference,
       resetToDefaultDatabase,
       exportDatabaseBackup,
+      inspectBackupFile,
       importDatabaseBackup,
+      importEncryptedDatabaseBackup,
+      inspectExportScope,
+      verifyExportFolderPassword,
+      executeBookmarkExport,
       getVaultNormalizedUrls,
       executeBrowserBookmarkImport,
       createBookmark,
@@ -1616,8 +1749,13 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       openVaultSettingsDialog,
       closeVaultSettingsDialog,
       isImportModalOpen,
+      importDefaultDestinationId,
       openImportModal,
       closeImportModal,
+      isExportModalOpen,
+      exportInitialFolderId,
+      openExportModal,
+      closeExportModal,
       unlockedFolderIds,
       autoLockMinutes,
       setAutoLockMinutes,
@@ -1663,7 +1801,12 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       setStoragePreference,
       resetToDefaultDatabase,
       exportDatabaseBackup,
+      inspectBackupFile,
       importDatabaseBackup,
+      importEncryptedDatabaseBackup,
+      inspectExportScope,
+      verifyExportFolderPassword,
+      executeBookmarkExport,
       getVaultNormalizedUrls,
       executeBrowserBookmarkImport,
       createBookmark,
@@ -1717,8 +1860,13 @@ export const BookmarkProviderComponent: React.FC<{ children: React.ReactNode }> 
       openVaultSettingsDialog,
       closeVaultSettingsDialog,
       isImportModalOpen,
+      importDefaultDestinationId,
       openImportModal,
       closeImportModal,
+      isExportModalOpen,
+      exportInitialFolderId,
+      openExportModal,
+      closeExportModal,
       unlockedFolderIds,
       autoLockMinutes,
       setAutoLockMinutes,

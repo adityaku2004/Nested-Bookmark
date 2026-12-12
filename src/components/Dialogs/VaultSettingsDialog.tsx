@@ -12,6 +12,9 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertCircle,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 function formatBytes(bytes: number): string {
@@ -32,8 +35,11 @@ export const VaultSettingsDialog: React.FC = () => {
     unlockedFolderIds,
     lockAllSecretFolders,
     exportDatabaseBackup,
+    inspectBackupFile,
     importDatabaseBackup,
+    importEncryptedDatabaseBackup,
     openImportModal,
+    openExportModal,
     resetToDefaultDatabase,
     addToast,
   } = useBookmarks();
@@ -44,6 +50,10 @@ export const VaultSettingsDialog: React.FC = () => {
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+  const [pendingEncryptedRaw, setPendingEncryptedRaw] = useState<string | null>(null);
+  const [pendingEncryptedFileName, setPendingEncryptedFileName] = useState<string>('');
+  const [backupPassword, setBackupPassword] = useState<string>('');
+  const [showBackupPassword, setShowBackupPassword] = useState<boolean>(false);
   const [busy, setBusy] = useState(false);
 
   if (!isVaultSettingsOpen) return null;
@@ -79,7 +89,19 @@ export const VaultSettingsDialog: React.FC = () => {
     try {
       setBusy(true);
       setImportStatus(null);
+      setPendingEncryptedRaw(null);
+      setBackupPassword('');
       const text = await file.text();
+      const info = inspectBackupFile(text);
+
+      if (info.isEncrypted) {
+        setPendingEncryptedRaw(text);
+        setPendingEncryptedFileName(file.name);
+        setBusy(false);
+        e.target.value = '';
+        return;
+      }
+
       const result = await importDatabaseBackup(text, importMode);
       setImportStatus({
         type: 'success',
@@ -93,6 +115,42 @@ export const VaultSettingsDialog: React.FC = () => {
     } finally {
       setBusy(false);
       e.target.value = '';
+    }
+  };
+
+  const handleDecryptAndRestore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingEncryptedRaw) return;
+    if (!backupPassword) {
+      setImportStatus({
+        type: 'error',
+        message: 'Enter the encryption password for this backup file.',
+      });
+      return;
+    }
+
+    try {
+      setBusy(true);
+      setImportStatus(null);
+      const result = await importEncryptedDatabaseBackup(
+        pendingEncryptedRaw,
+        backupPassword,
+        importMode
+      );
+      setPendingEncryptedRaw(null);
+      setPendingEncryptedFileName('');
+      setBackupPassword('');
+      setImportStatus({
+        type: 'success',
+        message: `Decrypted & restored ${result.foldersImported} folder(s) and ${result.linksImported} link(s) (${importMode}).`,
+      });
+    } catch (err: any) {
+      setImportStatus({
+        type: 'error',
+        message: err.message || 'Incorrect password or corrupted encrypted backup.',
+      });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -300,27 +358,97 @@ export const VaultSettingsDialog: React.FC = () => {
                   className="flex-1 min-w-[160px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-100 font-semibold transition-colors disabled:opacity-50"
                 >
                   <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Restore from JSON</span>
+                  <span>Restore JSON / .enc.json</span>
                 </button>
                 <input
                   ref={fileInputRef}
                   id="import-json-file-input"
                   type="file"
-                  accept=".json,application/json"
+                  accept=".json,.enc.json,application/json"
                   onChange={handleFileChange}
                   className="hidden"
                 />
               </div>
 
-              <button
-                id="settings-open-browser-import-btn"
-                type="button"
-                onClick={openImportModal}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-800 dark:border-blue-500/30 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:text-blue-300 font-semibold transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Import from Firefox, Chrome, or HTML File...</span>
-              </button>
+              {pendingEncryptedRaw && (
+                <form
+                  id="settings-encrypted-restore-form"
+                  onSubmit={handleDecryptAndRestore}
+                  className="p-3 rounded-lg border border-violet-300 bg-violet-50/70 dark:border-violet-500/40 dark:bg-violet-950/25 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-violet-900 dark:text-violet-200 flex items-center gap-1.5 truncate">
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Encrypted Backup: {pendingEncryptedFileName}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingEncryptedRaw(null);
+                        setBackupPassword('');
+                      }}
+                      className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        id="settings-encrypted-restore-pwd-input"
+                        type={showBackupPassword ? 'text' : 'password'}
+                        value={backupPassword}
+                        onChange={e => setBackupPassword(e.target.value)}
+                        placeholder="Enter backup decryption password..."
+                        className="w-full pl-2.5 pr-8 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white focus:outline-none focus:border-violet-500"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowBackupPassword(!showBackupPassword)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        aria-label="Toggle password visibility"
+                      >
+                        {showBackupPassword ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                    <button
+                      id="settings-encrypted-restore-submit-btn"
+                      type="submit"
+                      disabled={busy}
+                      className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold disabled:opacity-50 flex items-center gap-1 shrink-0"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Decrypt &amp; Restore</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  id="settings-open-browser-import-btn"
+                  type="button"
+                  onClick={() => openImportModal()}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-800 dark:border-blue-500/30 dark:bg-blue-600/15 dark:hover:bg-blue-600/25 dark:text-blue-300 font-semibold transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Import Browser / HTML...</span>
+                </button>
+                <button
+                  id="settings-open-export-modal-btn"
+                  type="button"
+                  onClick={() => openExportModal(null)}
+                  className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-600/15 dark:hover:bg-emerald-600/25 dark:text-emerald-300 font-semibold transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Export Folders / Encrypted...</span>
+                </button>
+              </div>
 
               <div className="flex items-center justify-between text-[11px] pt-1">
                 <span className="text-slate-500 dark:text-slate-400">Restore Mode:</span>

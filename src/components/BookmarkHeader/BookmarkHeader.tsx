@@ -12,6 +12,7 @@ import {
   Database,
   Lock,
   Download,
+  Upload,
 } from 'lucide-react';
 
 export const BookmarkHeader: React.FC = () => {
@@ -20,6 +21,7 @@ export const BookmarkHeader: React.FC = () => {
     openCreateFolderDialog,
     openVaultSettingsDialog,
     openImportModal,
+    openExportModal,
     storageStats,
     unlockedFolderIds,
     lockAllSecretFolders,
@@ -111,6 +113,18 @@ export const BookmarkHeader: React.FC = () => {
           <span className="hidden md:inline">Folder</span>
         </button>
 
+        {/* Export Bookmarks */}
+        <button
+          id="header-export-bookmarks-btn"
+          type="button"
+          onClick={() => openExportModal(null)}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+          title="Export bookmarks (HTML, JSON, or Encrypted Backup)"
+        >
+          <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span className="hidden lg:inline">Export</span>
+        </button>
+
         {/* Theme Toggle Button */}
         <button
           id="header-theme-toggle-btn"
@@ -183,6 +197,18 @@ export const BookmarkHeader: React.FC = () => {
                 >
                   <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   <span>Import Browser Bookmarks...</span>
+                </button>
+                <button
+                  id="header-settings-export-btn"
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    openExportModal(null);
+                  }}
+                  className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 dark:border-slate-700/80 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-semibold text-[11px] transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Export Bookmarks...</span>
                 </button>
               </div>
 

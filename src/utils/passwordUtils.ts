@@ -214,3 +214,106 @@ export async function decryptPrivateContent(
     links: parsed?.links && typeof parsed.links === 'object' ? parsed.links : {},
   };
 }
+
+export interface EncryptedJsonBundle {
+  cipher: 'AES-256-GCM';
+  kdf: FolderKdfMetadata;
+  payload: EncryptedPayload;
+}
+
+/**
+ * Encrypt arbitrary JSON-serializable data with a user-supplied password via PBKDF2-HMAC-SHA256 + AES-256-GCM.
+ * Immediately verifies decryption succeeds before returning so corrupt exports can never be finalized.
+ */
+export async function encryptJsonWithPassword<T>(
+  data: T,
+  password: string,
+  iterations = DEFAULT_PBKDF2_ITERATIONS
+): Promise<EncryptedJsonBundle> {
+  if (!password || password.length < 4) {
+    throw new Error('Encryption password must be at least 4 characters long.');
+  }
+
+  const cryptoApi = getCryptoApi();
+  const derived = await deriveFolderCryptoMaterial(password, undefined, iterations);
+  const iv = new Uint8Array(12);
+  cryptoApi.getRandomValues(iv);
+
+  const serialized = JSON.stringify(data);
+  const plaintextBytes = new TextEncoder().encode(serialized);
+
+  const encryptedBuffer = await cryptoApi.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv.buffer as ArrayBuffer },
+    derived.aesKey,
+    plaintextBytes
+  );
+
+  const payload: EncryptedPayload = {
+    iv: toBase64(iv),
+    ciphertext: toBase64(new Uint8Array(encryptedBuffer)),
+    updatedAt: Date.now(),
+  };
+
+  // Mandatory self-verification check before finalizing encrypted export
+  const verifiedKey = await verifyAndDeriveFolderKey(password, derived.kdf);
+  if (!verifiedKey) {
+    throw new Error('Encrypted backup verification failed (key check mismatch).');
+  }
+
+  const checkIv = fromBase64(payload.iv);
+  const checkCipher = fromBase64(payload.ciphertext);
+  const verifyBuffer = await cryptoApi.subtle.decrypt(
+    { name: 'AES-GCM', iv: checkIv.buffer as ArrayBuffer },
+    verifiedKey,
+    checkCipher.buffer as ArrayBuffer
+  );
+  const verifyText = new TextDecoder().decode(verifyBuffer);
+  JSON.parse(verifyText);
+
+  return {
+    cipher: 'AES-256-GCM',
+    kdf: derived.kdf,
+    payload,
+  };
+}
+
+/**
+ * Decrypt an EncryptedJsonBundle using the user-supplied password.
+ * Throws a clear error if password is wrong or ciphertext has been tampered with.
+ */
+export async function decryptJsonWithPassword<T>(
+  bundle: {
+    kdf?: FolderKdfMetadata;
+    payload?: EncryptedPayload;
+  },
+  password: string
+): Promise<T> {
+  if (!password) {
+    throw new Error('Password is required to decrypt this encrypted backup.');
+  }
+  if (!bundle?.kdf || !bundle?.payload?.iv || !bundle?.payload?.ciphertext) {
+    throw new Error('Invalid or incomplete encrypted backup payload.');
+  }
+
+  const aesKey = await verifyAndDeriveFolderKey(password, bundle.kdf);
+  if (!aesKey) {
+    throw new Error('Incorrect password for this encrypted backup.');
+  }
+
+  try {
+    const cryptoApi = getCryptoApi();
+    const ivBytes = fromBase64(bundle.payload.iv);
+    const cipherBytes = fromBase64(bundle.payload.ciphertext);
+
+    const decryptedBuffer = await cryptoApi.subtle.decrypt(
+      { name: 'AES-GCM', iv: ivBytes.buffer as ArrayBuffer },
+      aesKey,
+      cipherBytes.buffer as ArrayBuffer
+    );
+
+    const decoded = new TextDecoder().decode(decryptedBuffer);
+    return JSON.parse(decoded) as T;
+  } catch {
+    throw new Error('Decryption failed: incorrect password or corrupted encrypted backup.');
+  }
+}

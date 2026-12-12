@@ -16,6 +16,7 @@ import { UnlockFolderDialog } from '../Dialogs/UnlockFolderDialog';
 import { BulkTagDialog } from '../Dialogs/BulkTagDialog';
 import { VaultSettingsDialog } from '../Dialogs/VaultSettingsDialog';
 import { ImportBookmarksDialog } from '../Import/ImportBookmarksDialog';
+import { ExportBookmarksDialog } from '../Export/ExportBookmarksDialog';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
 import { ToastContainer } from '../Toast/ToastContainer';
 import {
@@ -39,6 +40,7 @@ import {
   CheckSquare,
   X,
   Download,
+  Upload,
 } from 'lucide-react';
 
 export const BookmarkManager: React.FC = () => {
@@ -59,6 +61,7 @@ export const BookmarkManager: React.FC = () => {
     openCreateFolderDialog,
     openBulkTagDialog,
     openImportModal,
+    openExportModal,
     selectedBookmarkIds,
     selectBookmarks,
     clearBookmarkSelection,
@@ -166,15 +169,27 @@ export const BookmarkManager: React.FC = () => {
             {/* Subheader Quick Actions */}
             <div className="flex items-center gap-2 shrink-0">
               {activeFolderLocking ? (
-                <button
-                  id="subheader-unlock-folder-btn"
-                  type="button"
-                  onClick={() => openUnlockDialog(activeFolderLocking)}
-                  className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md bg-violet-100 text-violet-800 border border-violet-300 hover:bg-violet-200 dark:bg-violet-600/25 dark:text-violet-200 dark:border-violet-500/40 dark:hover:bg-violet-600/40 dark:hover:text-white transition-colors"
-                >
-                  <LockOpen className="w-3.5 h-3.5" />
-                  <span>Unlock Secret Folder</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    id="subheader-export-locked-folder-btn"
+                    type="button"
+                    onClick={() => openExportModal(activeFolderNode?.id || activeFolderLocking.id)}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    title="Export locked secret folder (requires password)"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="hidden sm:inline">Export</span>
+                  </button>
+                  <button
+                    id="subheader-unlock-folder-btn"
+                    type="button"
+                    onClick={() => openUnlockDialog(activeFolderLocking)}
+                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md bg-violet-100 text-violet-800 border border-violet-300 hover:bg-violet-200 dark:bg-violet-600/25 dark:text-violet-200 dark:border-violet-500/40 dark:hover:bg-violet-600/40 dark:hover:text-white transition-colors"
+                  >
+                    <LockOpen className="w-3.5 h-3.5" />
+                    <span>Unlock Secret Folder</span>
+                  </button>
+                </div>
               ) : (
                 <>
                   {activeFolderNode?.isSecret && (
@@ -220,12 +235,23 @@ export const BookmarkManager: React.FC = () => {
                   <button
                     id="subheader-import-bookmarks-btn"
                     type="button"
-                    onClick={openImportModal}
+                    onClick={() => openImportModal()}
                     className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
                     title="Import bookmarks from Firefox, Chrome, or HTML file"
                   >
                     <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span className="hidden lg:inline">Import</span>
+                  </button>
+
+                  <button
+                    id="subheader-export-bookmarks-btn"
+                    type="button"
+                    onClick={() => openExportModal(activeFolderNode ? activeFolderNode.id : null)}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    title="Export bookmarks from current folder or root"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="hidden lg:inline">Export</span>
                   </button>
 
                   <button
@@ -411,6 +437,7 @@ export const BookmarkManager: React.FC = () => {
       <UnlockFolderDialog />
       <VaultSettingsDialog />
       <ImportBookmarksDialog />
+      <ExportBookmarksDialog />
 
       {/* Global Right Click Context Menu */}
       <ContextMenu />

@@ -19,6 +19,9 @@ import {
   ChevronLeft,
   AlertCircle,
   Info,
+  FileJson,
+  KeyRound,
+  EyeOff,
 } from 'lucide-react';
 import { useBookmarks } from '../../contexts/BookmarkContext';
 import {
@@ -63,6 +66,7 @@ const STEP_LABELS: Array<{ id: WizardStep; label: string }> = [
 export const ImportBookmarksDialog: React.FC = () => {
   const {
     isImportModalOpen,
+    importDefaultDestinationId,
     closeImportModal,
     tree,
     selectedFolderId,
@@ -71,9 +75,13 @@ export const ImportBookmarksDialog: React.FC = () => {
     unlockFolder,
     getVaultNormalizedUrls,
     executeBrowserBookmarkImport,
+    inspectBackupFile,
+    importDatabaseBackup,
+    importEncryptedDatabaseBackup,
   } = useBookmarks();
 
   const htmlFileInputRef = useRef<HTMLInputElement | null>(null);
+  const backupFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [step, setStep] = useState<WizardStep>('source');
   const [loadingSource, setLoadingSource] = useState<ImportSourceType | null>(null);
@@ -104,19 +112,37 @@ export const ImportBookmarksDialog: React.FC = () => {
   const [executionResult, setExecutionResult] = useState<ImportExecutionResult | null>(null);
   const [executionError, setExecutionError] = useState<string | null>(null);
 
+  // Encrypted / JSON backup restore inside Import Wizard
+  const [backupRestoreMode, setBackupRestoreMode] = useState<'merge' | 'replace'>('merge');
+  const [pendingBackupRaw, setPendingBackupRaw] = useState<string | null>(null);
+  const [pendingBackupName, setPendingBackupName] = useState<string>('');
+  const [backupRestorePwd, setBackupRestorePwd] = useState<string>('');
+  const [showBackupRestorePwd, setShowBackupRestorePwd] = useState<boolean>(false);
+  const [backupRestoreBusy, setBackupRestoreBusy] = useState<boolean>(false);
+  const [backupRestoreMsg, setBackupRestoreMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
   const chromeAvailable = isChromeNativeImportAvailable();
   const firefoxAvailable = isFirefoxNativeImportAvailable();
 
   useEffect(() => {
-    if (!isImportModalOpen) return;
+    if (!isImportModalOpen) {
+      setPendingBackupRaw(null);
+      setBackupRestorePwd('');
+      return;
+    }
+    const defaultDest =
+      importDefaultDestinationId !== undefined ? importDefaultDestinationId : selectedFolderId;
     setStep('source');
     setLoadingSource(null);
     setSourceError(null);
     setAdapterResult(null);
     setSelectedIds(new Set());
     setDestination({
-      mode: selectedFolderId ? 'existing' : 'root',
-      existingFolderId: selectedFolderId,
+      mode: defaultDest ? 'existing' : 'root',
+      existingFolderId: defaultDest,
       newFolderTitle: 'Imported Bookmarks',
       newFolderParentId: null,
       newFolderIsSecret: false,
@@ -132,7 +158,11 @@ export const ImportBookmarksDialog: React.FC = () => {
     setProgress(null);
     setExecutionResult(null);
     setExecutionError(null);
-  }, [isImportModalOpen]);
+    setPendingBackupRaw(null);
+    setPendingBackupName('');
+    setBackupRestorePwd('');
+    setBackupRestoreMsg(null);
+  }, [isImportModalOpen, importDefaultDestinationId]);
 
   const selectedCounts = useMemo(() => {
     if (!adapterResult) return { folders: 0, bookmarks: 0 };
@@ -239,6 +269,74 @@ export const ImportBookmarksDialog: React.FC = () => {
       setSourceError(err?.message || 'Failed to parse bookmark HTML file.');
     } finally {
       setLoadingSource(null);
+    }
+  };
+
+  const handleBackupFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setBackupRestoreMsg(null);
+    setPendingBackupRaw(null);
+    setBackupRestorePwd('');
+    try {
+      setBackupRestoreBusy(true);
+      const raw = await file.text();
+      const info = inspectBackupFile(raw);
+      if (info.isEncrypted) {
+        setPendingBackupRaw(raw);
+        setPendingBackupName(file.name);
+        return;
+      }
+      const res = await importDatabaseBackup(raw, backupRestoreMode);
+      setBackupRestoreMsg({
+        type: 'success',
+        text: `Restored ${res.foldersImported} folder(s) and ${res.linksImported} bookmark(s) (${backupRestoreMode}).`,
+      });
+    } catch (err: any) {
+      setBackupRestoreMsg({
+        type: 'error',
+        text: err?.message || 'Failed to read backup file.',
+      });
+    } finally {
+      setBackupRestoreBusy(false);
+    }
+  };
+
+  const handleDecryptAndRestoreBackup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingBackupRaw) return;
+    if (!backupRestorePwd) {
+      setBackupRestoreMsg({
+        type: 'error',
+        text: 'Enter the password used to encrypt this backup.',
+      });
+      return;
+    }
+
+    try {
+      setBackupRestoreBusy(true);
+      setBackupRestoreMsg(null);
+      const res = await importEncryptedDatabaseBackup(
+        pendingBackupRaw,
+        backupRestorePwd,
+        backupRestoreMode
+      );
+      setPendingBackupRaw(null);
+      setPendingBackupName('');
+      setBackupRestorePwd('');
+      setBackupRestoreMsg({
+        type: 'success',
+        text: `Decrypted & restored ${res.foldersImported} folder(s) and ${res.linksImported} bookmark(s) (${backupRestoreMode}).`,
+      });
+    } catch (err: any) {
+      setBackupRestoreMsg({
+        type: 'error',
+        text: err?.message || 'Incorrect password or corrupted encrypted backup.',
+      });
+    } finally {
+      setBackupRestoreBusy(false);
     }
   };
 
@@ -584,6 +682,146 @@ export const ImportBookmarksDialog: React.FC = () => {
                 onChange={handleHtmlFileSelected}
                 className="hidden"
               />
+
+              {/* 4. Restore Extension JSON or Encrypted Backup (.json / .enc.json) */}
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-8 h-8 rounded-lg border border-violet-200 bg-violet-50 text-violet-600 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-400 flex items-center justify-center shrink-0">
+                      <FileJson className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-slate-900 dark:text-white">
+                        Restore JSON or Encrypted Vault Backup (.json / .enc.json)
+                      </h3>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        Import exported JSON backups or password-protected AES-256-GCM backups with full IDs, tags, notes &amp; encrypted folders.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1 p-0.5 rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => setBackupRestoreMode('merge')}
+                        className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                          backupRestoreMode === 'merge'
+                            ? 'bg-blue-600 text-white'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        Merge
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBackupRestoreMode('replace')}
+                        className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                          backupRestoreMode === 'replace'
+                            ? 'bg-blue-600 text-white'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        Replace
+                      </button>
+                    </div>
+
+                    <button
+                      id="import-source-backup-btn"
+                      type="button"
+                      disabled={backupRestoreBusy}
+                      onClick={() => backupFileInputRef.current?.click()}
+                      className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold disabled:opacity-50 transition-colors"
+                    >
+                      Choose Backup File...
+                    </button>
+                    <input
+                      ref={backupFileInputRef}
+                      id="import-backup-file-input"
+                      type="file"
+                      accept=".json,.enc.json,application/json"
+                      onChange={handleBackupFileSelected}
+                      className="hidden"
+                    />
+                  </div>
+                </div>
+
+                {pendingBackupRaw && (
+                  <form
+                    id="import-encrypted-backup-form"
+                    onSubmit={handleDecryptAndRestoreBackup}
+                    className="p-3 rounded-lg border border-violet-300 bg-white dark:border-violet-500/40 dark:bg-slate-900 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-violet-800 dark:text-violet-300 flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Password required for {pendingBackupName}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingBackupRaw(null);
+                          setBackupRestorePwd('');
+                        }}
+                        className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <input
+                          id="import-encrypted-backup-pwd-input"
+                          type={showBackupRestorePwd ? 'text' : 'password'}
+                          value={backupRestorePwd}
+                          onChange={e => setBackupRestorePwd(e.target.value)}
+                          placeholder="Enter encrypted backup password..."
+                          className="w-full pl-2.5 pr-8 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white focus:outline-none focus:border-violet-500"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowBackupRestorePwd(!showBackupRestorePwd)}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        >
+                          {showBackupRestorePwd ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                      <button
+                        id="import-encrypted-backup-submit-btn"
+                        type="submit"
+                        disabled={backupRestoreBusy}
+                        className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold disabled:opacity-50 flex items-center gap-1 shrink-0"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>Decrypt &amp; Restore</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {backupRestoreMsg && (
+                  <div
+                    id="import-backup-restore-status"
+                    className={`p-2.5 rounded-lg border flex items-center gap-2 text-[11px] ${
+                      backupRestoreMsg.type === 'success'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-300'
+                        : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300'
+                    }`}
+                  >
+                    {backupRestoreMsg.type === 'success' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{backupRestoreMsg.text}</span>
+                  </div>
+                )}
+              </div>
 
               {sourceError && (
                 <div

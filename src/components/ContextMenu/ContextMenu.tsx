@@ -18,6 +18,8 @@ import {
   LockOpen,
   Folder,
   Hash,
+  Download,
+  Upload,
 } from 'lucide-react';
 
 export const ContextMenu: React.FC = () => {
@@ -31,6 +33,8 @@ export const ContextMenu: React.FC = () => {
     openRenameDialog,
     openNoteDialog,
     openBulkTagDialog,
+    openImportModal,
+    openExportModal,
     selectedBookmarkIds,
     openBookmark,
     openAllFolderTabs,
@@ -76,8 +80,8 @@ export const ContextMenu: React.FC = () => {
   // Calculate position constrained within viewport
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const menuWidth = 212;
-  const menuHeight = isLocked ? 90 : isFolder ? 340 : 280;
+  const menuWidth = 224;
+  const menuHeight = isLocked ? 140 : isFolder ? 410 : 300;
 
   const left = Math.min(contextMenu.x, viewportWidth - menuWidth - 10);
   const top = Math.min(contextMenu.y, viewportHeight - menuHeight - 10);
@@ -95,7 +99,7 @@ export const ContextMenu: React.FC = () => {
       ref={menuRef}
       id="bookmark-context-menu"
       style={{ left: `${left}px`, top: `${top}px` }}
-      className="fixed z-50 w-52 rounded-xl border border-slate-200 bg-white/98 text-slate-800 shadow-xl shadow-slate-300/50 dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-2xl dark:shadow-black/80 dark:text-slate-200 backdrop-blur-md p-1.5 text-xs animate-in fade-in zoom-in-95 duration-100 select-none"
+      className="fixed z-50 w-56 rounded-xl border border-slate-200 bg-white/98 text-slate-800 shadow-xl shadow-slate-300/50 dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-2xl dark:shadow-black/80 dark:text-slate-200 backdrop-blur-md p-1.5 text-xs animate-in fade-in zoom-in-95 duration-100 select-none"
     >
       {/* Background or Empty Area Menu */}
       {isBackground && (
@@ -118,6 +122,25 @@ export const ContextMenu: React.FC = () => {
             <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Add Bookmark</span>
           </button>
+          <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
+          <button
+            id="ctx-bg-import"
+            type="button"
+            onClick={() => openImportModal(null)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
+          >
+            <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Import Bookmarks</span>
+          </button>
+          <button
+            id="ctx-bg-export"
+            type="button"
+            onClick={() => openExportModal(null)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-600/20 dark:hover:text-emerald-300 transition-colors text-left"
+          >
+            <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Export Root Bookmarks</span>
+          </button>
         </>
       )}
 
@@ -139,6 +162,15 @@ export const ContextMenu: React.FC = () => {
           >
             <LockOpen className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
             <span>Unlock Secret Folder</span>
+          </button>
+          <button
+            id="ctx-folder-export-locked"
+            type="button"
+            onClick={() => openExportModal(node.id)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-700 hover:text-emerald-900 dark:hover:bg-emerald-600/20 dark:text-emerald-300 dark:hover:text-emerald-200 transition-colors text-left font-medium"
+          >
+            <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Export Folder</span>
           </button>
         </>
       )}
@@ -218,13 +250,22 @@ export const ContextMenu: React.FC = () => {
           )}
           {totalFolderCount > 0 && <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />}
           <button
+            id="ctx-folder-add-bookmark"
+            type="button"
+            onClick={() => openAddBookmarkDialog(node.id)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
+          >
+            <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Add Bookmark</span>
+          </button>
+          <button
             id="ctx-folder-new-subfolder"
             type="button"
             onClick={() => openCreateFolderDialog(node.id)}
             className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
           >
             <FolderPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>New Subfolder</span>
+            <span>Add Subfolder</span>
           </button>
           <button
             id="ctx-folder-new-root-folder"
@@ -234,15 +275,6 @@ export const ContextMenu: React.FC = () => {
           >
             <Layers className="w-3.5 h-3.5 text-sky-600 dark:text-cyan-400" />
             <span>New Root Folder</span>
-          </button>
-          <button
-            id="ctx-folder-add-bookmark"
-            type="button"
-            onClick={() => openAddBookmarkDialog(node.id)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
-          >
-            <BookmarkPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>Add Bookmark Here</span>
           </button>
           {totalFolderCount > 0 && (
             <button
@@ -266,7 +298,7 @@ export const ContextMenu: React.FC = () => {
             className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
             <Edit3 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-            <span>Rename</span>
+            <span>Rename Folder</span>
           </button>
           <button
             id="ctx-folder-move"
@@ -275,7 +307,25 @@ export const ContextMenu: React.FC = () => {
             className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white transition-colors text-left"
           >
             <CornerUpRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>Move</span>
+            <span>Move Folder</span>
+          </button>
+          <button
+            id="ctx-folder-import"
+            type="button"
+            onClick={() => openImportModal(node.id)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-600/20 dark:hover:text-blue-400 transition-colors text-left"
+          >
+            <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Import Bookmarks</span>
+          </button>
+          <button
+            id="ctx-folder-export"
+            type="button"
+            onClick={() => openExportModal(node.id)}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-600/20 dark:hover:text-emerald-300 transition-colors text-left font-medium"
+          >
+            <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Export Folder</span>
           </button>
           <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
           <button

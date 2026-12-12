@@ -17,6 +17,7 @@ import {
   Lock,
   LockOpen,
   Download,
+  Upload,
 } from 'lucide-react';
 
 export const BookmarkSidebar: React.FC = () => {
@@ -36,6 +37,7 @@ export const BookmarkSidebar: React.FC = () => {
     openCreateFolderDialog,
     openDeleteDialog,
     openImportModal,
+    openExportModal,
     openContextMenu,
   } = useBookmarks();
 
@@ -296,12 +298,20 @@ export const BookmarkSidebar: React.FC = () => {
             <button
               id="sidebar-import-bookmarks-btn"
               type="button"
-              onClick={openImportModal}
-              className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 dark:text-slate-300 dark:hover:text-white dark:bg-slate-800/80 dark:hover:bg-slate-800 dark:border-slate-700 transition-colors font-medium"
+              onClick={() => openImportModal()}
+              className="flex items-center gap-1 text-[11px] p-1 rounded-md text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 dark:text-slate-300 dark:hover:text-white dark:bg-slate-800/80 dark:hover:bg-slate-800 dark:border-slate-700 transition-colors font-medium"
               title="Import from Firefox, Chrome, or HTML"
             >
               <Download className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-              <span>Import</span>
+            </button>
+            <button
+              id="sidebar-export-bookmarks-btn"
+              type="button"
+              onClick={() => openExportModal(null)}
+              className="flex items-center gap-1 text-[11px] p-1 rounded-md text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 dark:text-slate-300 dark:hover:text-white dark:bg-slate-800/80 dark:hover:bg-slate-800 dark:border-slate-700 transition-colors font-medium"
+              title="Export bookmarks (HTML, JSON, or Encrypted Backup)"
+            >
+              <Upload className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
             </button>
             <button
               id="sidebar-new-root-folder-btn"

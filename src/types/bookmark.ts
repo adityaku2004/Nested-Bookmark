@@ -65,11 +65,39 @@ export interface IndependentBookmarkDatabase {
   settings: ExtensionSettings;
 }
 
+export interface ExportScopeMetadata {
+  type: 'entire_root' | 'selected_folder' | 'selected_subfolder';
+  rootFolderId: string | null;
+  scopeLabel: string;
+  includeSubfolders: boolean;
+  includesSecrets: boolean;
+  folderCount: number;
+  bookmarkCount: number;
+}
+
 export interface BookmarkBackupEnvelope {
   format: 'independent-bookmark-vault';
   schemaVersion: 2;
   exportedAt: string;
+  exportScope?: ExportScopeMetadata;
   database: IndependentBookmarkDatabase;
+}
+
+export interface EncryptedBookmarkBackupEnvelope {
+  format: 'independent-bookmark-vault-encrypted';
+  version: 1;
+  cipher: 'AES-256-GCM';
+  kdf: FolderKdfMetadata;
+  payload: EncryptedPayload;
+  metadata: {
+    exportedAt: string;
+    scopeLabel: string;
+    scopeType: 'entire_root' | 'selected_folder' | 'selected_subfolder';
+    includeSubfolders: boolean;
+    folderCount: number;
+    bookmarkCount: number;
+    includesSecrets: boolean;
+  };
 }
 
 export interface StorageStats {
