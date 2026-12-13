@@ -1,0 +1,43 @@
+{
+  "name": "nested-bookmark-manager-docs",
+  "private": true,
+  "version": "1.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=4173 --host=0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "lint": "tsc --noEmit",
+    "preview": "vite preview --port=4173 --host=0.0.0.0"
+  },
+  "dependencies": {
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.14",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^5.0.4",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.3"
+  },
+  "overrides": {
+    "@babel/core": "7.28.6",
+    "@babel/types": "7.28.6",
+    "@babel/parser": "7.28.6",
+    "@babel/helpers": "7.28.6",
+    "@babel/template": "7.28.6",
+    "@babel/traverse": "7.28.6",
+    "@babel/generator": "7.28.6",
+    "@babel/code-frame": "7.28.6",
+    "@babel/helper-module-transforms": "7.28.6",
+    "@babel/helper-module-imports": "7.28.6",
+    "@babel/helper-compilation-targets": "7.28.6",
+    "@babel/helper-validator-identifier": "7.28.5",
+    "@babel/helper-string-parser": "7.27.1",
+    "@babel/helper-globals": "7.28.0"
+  }
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nested Bookmark Manager — Documentation (v1.2.0)</title>
+    <meta
+      name="description"
+      content="Official technical documentation for Nested Bookmark Manager (Cross-Browser Bookmark Manager v1.2.0) — an independent, encrypted bookmark vault for Mozilla Firefox and Google Chrome."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Nested Bookmark Manager — Official Documentation" />
+    <meta
+      property="og:description"
+      content="Organize your bookmarks your way. Independent storage, unlimited nested folders, PBKDF2 + AES-256-GCM encrypted secret folders, bulk tags, browser import, and protected export."
+    />
+    <meta property="og:image" content="%BASE_URL%assets/icon128.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Nested Bookmark Manager — Documentation" />
+    <meta
+      name="twitter:description"
+      content="Independent, privacy-first bookmark vault documentation for Mozilla Firefox and Google Chrome."
+    />
+    <meta name="theme-color" content="#060913" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <link rel="apple-touch-icon" href="%BASE_URL%assets/icon128.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Nested Bookmark Manager",
+        "alternateName": "Cross-Browser Bookmark Manager",
+        "applicationCategory": "BrowserApplication",
+        "operatingSystem": "Chrome, Firefox, Chromium",
+        "softwareVersion": "1.2.0",
+        "description": "Independent cross-browser bookmark vault for Chrome and Firefox with AES-256-GCM encrypted secret folders, unlimited nesting, bulk tag management, browser/HTML import, and password-verified export."
+      }
+    </script>
+
+    <!-- Restore theme before first paint (defaults to dark mode) -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('nbm_docs_theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          var root = document.documentElement;
+          root.classList.remove('light', 'dark');
+          root.classList.add(theme);
+          root.style.colorScheme = theme;
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- GitHub Pages SPA deep-link path restoration -->
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var redirectedPath = params.get('p');
+        if (redirectedPath) {
+          var rawBase = '%BASE_URL%';
+          var base = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase;
+          var cleanSub = redirectedPath.startsWith('/') ? redirectedPath : '/' + redirectedPath;
+          var extraQuery = params.get('q');
+          var restored =
+            (base || '') +
+            cleanSub +
+            (extraQuery ? '?' + extraQuery : '') +
+            window.location.hash;
+          window.history.replaceState(null, '', restored);
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

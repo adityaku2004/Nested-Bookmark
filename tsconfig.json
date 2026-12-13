@@ -22,5 +22,6 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "exclude": ["docs", "dist", "chrome-dist", "firefox-dist", "node_modules"]
 }

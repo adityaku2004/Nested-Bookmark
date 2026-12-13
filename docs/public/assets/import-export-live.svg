@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 390" width="100%" role="img" aria-label="Live Bookmark Import Wizard and Secret-Protected Export Pipeline v1.2.0">
+  <defs>
+    <linearGradient id="ieBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16" />
+      <stop offset="100%" stop-color="#111827" />
+    </linearGradient>
+    <filter id="ieGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <style>
+      .h1 { font: 700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; }
+      .sub { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .mono { font: 600 10.8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .pill { font: 700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect width="1100" height="390" rx="16" fill="url(#ieBg)" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- LEFT PANEL: Browser & HTML Bookmark Import Pipeline -->
+  <g transform="translate(24, 24)">
+    <rect width="516" height="342" rx="12" fill="#0f172a" stroke="#0284c7" stroke-opacity="0.5" stroke-width="1.5" />
+    <rect x="20" y="18" width="84" height="20" rx="5" fill="#0284c7" fill-opacity="0.22" stroke="#38bdf8" stroke-opacity="0.5" />
+    <text x="62" y="32" text-anchor="middle" class="pill" fill="#38bdf8">IMPORT WIZARD</text>
+    <text x="116" y="33" class="h1">Browser &amp; HTML Import Engine</text>
+    <text x="20" y="54" class="sub">On-demand source adapters convert external trees into fresh internal IDs</text>
+
+    <!-- Track Paths -->
+    <path id="impSrc1" d="M 152 94 L 194 142" fill="none" stroke="#334155" stroke-width="1.8" />
+    <path id="impSrc2" d="M 152 152 L 194 152" fill="none" stroke="#334155" stroke-width="1.8" />
+    <path id="impSrc3" d="M 152 210 L 194 162" fill="none" stroke="#334155" stroke-width="1.8" />
+    <path id="impMid" d="M 332 152 L 368 152" fill="none" stroke="#334155" stroke-width="2" />
+
+    <!-- Animated Packets -->
+    <circle r="3.5" fill="#f97316" filter="url(#ieGlow)">
+      <animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#impSrc1" /></animateMotion>
+    </circle>
+    <circle r="3.5" fill="#22c55e" filter="url(#ieGlow)">
+      <animateMotion dur="1.6s" begin="0.4s" repeatCount="indefinite"><mpath href="#impSrc2" /></animateMotion>
+    </circle>
+    <circle r="3.5" fill="#38bdf8" filter="url(#ieGlow)">
+      <animateMotion dur="1.8s" begin="0.8s" repeatCount="indefinite"><mpath href="#impSrc3" /></animateMotion>
+    </circle>
+    <circle r="4" fill="#22d3ee" filter="url(#ieGlow)">
+      <animateMotion dur="1.5s" begin="0.2s" repeatCount="indefinite"><mpath href="#impMid" /></animateMotion>
+    </circle>
+
+    <!-- Column 1: 3 Import Sources -->
+    <rect x="20" y="74" width="132" height="40" rx="7" fill="#431407" stroke="#ea580c" stroke-opacity="0.65" />
+    <text x="86" y="92" text-anchor="middle" class="mono" fill="#fdba74">Firefox Bookmarks</text>
+    <text x="86" y="106" text-anchor="middle" class="mono" fill="#9a3412">firefoxAdapter.ts</text>
+
+    <rect x="20" y="132" width="132" height="40" rx="7" fill="#052e16" stroke="#16a34a" stroke-opacity="0.65" />
+    <text x="86" y="150" text-anchor="middle" class="mono" fill="#86efac">Chrome Bookmarks</text>
+    <text x="86" y="164" text-anchor="middle" class="mono" fill="#166534">chromeAdapter.ts</text>
+
+    <rect x="20" y="190" width="132" height="40" rx="7" fill="#082f49" stroke="#0284c7" stroke-opacity="0.65" />
+    <text x="86" y="208" text-anchor="middle" class="mono" fill="#7dd3fc">Netscape HTML File</text>
+    <text x="86" y="222" text-anchor="middle" class="mono" fill="#0369a1">htmlAdapter.ts</text>
+
+    <!-- Column 2: Recursive Folder Browser & Deduper -->
+    <rect x="194" y="84" width="138" height="136" rx="8" fill="#090d16" stroke="#38bdf8" stroke-opacity="0.45" />
+    <text x="206" y="106" class="mono" fill="#38bdf8">Folder Browser</text>
+    <text x="206" y="126" class="mono" fill="#e2e8f0">[x] Dev / React</text>
+    <text x="206" y="144" class="mono" fill="#e2e8f0">[x] Specs (14)</text>
+    <text x="206" y="162" class="mono" fill="#94a3b8">[ ] Archive</text>
+    <line x1="206" y1="174" x2="320" y2="174" stroke="#1e293b" stroke-width="1" />
+    <text x="206" y="192" class="mono" fill="#34d399">Skip Duplicates</text>
+    <text x="206" y="208" class="mono" fill="#c084fc">+ New Internal IDs</text>
+
+    <!-- Column 3: Vault Destination -->
+    <rect x="368" y="84" width="128" height="136" rx="8" fill="#090d16" stroke="#10b981" stroke-opacity="0.55" />
+    <text x="432" y="106" text-anchor="middle" class="mono" fill="#34d399">Destination</text>
+    <rect x="380" y="118" width="104" height="26" rx="5" fill="#052e16" stroke="#10b981" stroke-opacity="0.5" />
+    <text x="432" y="135" text-anchor="middle" class="mono" fill="#6ee7b7">Public Vault</text>
+    <rect x="380" y="152" width="104" height="26" rx="5" fill="#1e1b4b" stroke="#8b5cf6" stroke-opacity="0.6" />
+    <text x="432" y="169" text-anchor="middle" class="mono" fill="#ddd6fe">Secret AES-GCM</text>
+    <text x="432" y="204" text-anchor="middle" class="mono" fill="#64748b">StorageProvider</text>
+
+    <!-- Progress Bar -->
+    <rect x="20" y="246" width="476" height="32" rx="6" fill="#090d16" stroke="#1e293b" />
+    <rect x="22" y="248" width="180" height="28" rx="5" fill="#0284c7" fill-opacity="0.28">
+      <animate attributeName="width" values="24;472;472;24" dur="5.2s" repeatCount="indefinite" />
+    </rect>
+    <text x="258" y="266" text-anchor="middle" class="mono" fill="#e2e8f0">Batch Import: Preview -&gt; Progress % -&gt; Summary (Zero Native ID Retention)</text>
+
+    <!-- Bottom Note -->
+    <rect x="20" y="290" width="476" height="34" rx="7" fill="#090d16" stroke="#1e293b" />
+    <circle cx="38" cy="307" r="4.5" fill="#38bdf8">
+      <animate attributeName="opacity" values="1;0.35;1" dur="2s" repeatCount="indefinite" />
+    </circle>
+    <text x="52" y="311" class="mono" fill="#94a3b8">Optional "bookmarks" permission requested ONLY when reading browser trees</text>
+  </g>
+
+  <!-- RIGHT PANEL: Secret-Protected Export System -->
+  <g transform="translate(560, 24)">
+    <rect width="516" height="342" rx="12" fill="#0f172a" stroke="#10b981" stroke-opacity="0.5" stroke-width="1.5" />
+    <rect x="20" y="18" width="96" height="20" rx="5" fill="#059669" fill-opacity="0.22" stroke="#10b981" stroke-opacity="0.5" />
+    <text x="68" y="32" text-anchor="middle" class="pill" fill="#34d399">EXPORT ENGINE</text>
+    <text x="128" y="33" class="h1">Secret-Protected Export</text>
+    <text x="20" y="54" class="sub">Export Root, Folder, or Subtree with mandatory secret password gate</text>
+
+    <!-- Track Paths -->
+    <path id="expA" d="M 152 152 L 188 152" fill="none" stroke="#334155" stroke-width="2" />
+    <path id="expB1" d="M 332 132 L 368 96" fill="none" stroke="#334155" stroke-width="1.8" />
+    <path id="expB2" d="M 332 152 L 368 152" fill="none" stroke="#334155" stroke-width="1.8" />
+    <path id="expB3" d="M 332 172 L 368 208" fill="none" stroke="#334155" stroke-width="1.8" />
+
+    <!-- Animated Packets -->
+    <circle r="3.5" fill="#a855f7" filter="url(#ieGlow)">
+      <animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#expA" /></animateMotion>
+    </circle>
+    <circle r="3.5" fill="#38bdf8" filter="url(#ieGlow)">
+      <animateMotion dur="1.7s" begin="0.3s" repeatCount="indefinite"><mpath href="#expB1" /></animateMotion>
+    </circle>
+    <circle r="3.5" fill="#34d399" filter="url(#ieGlow)">
+      <animateMotion dur="1.5s" begin="0.6s" repeatCount="indefinite"><mpath href="#expB2" /></animateMotion>
+    </circle>
+    <circle r="3.5" fill="#c084fc" filter="url(#ieGlow)">
+      <animateMotion dur="1.7s" begin="0.9s" repeatCount="indefinite"><mpath href="#expB3" /></animateMotion>
+    </circle>
+
+    <!-- Column 1: Scope Picker -->
+    <rect x="20" y="84" width="132" height="136" rx="8" fill="#090d16" stroke="#1e293b" />
+    <text x="32" y="106" class="mono" fill="#34d399">1. Scope</text>
+    <text x="32" y="128" class="mono" fill="#e2e8f0">• Entire Root</text>
+    <text x="32" y="148" class="mono" fill="#e2e8f0">• Single Folder</text>
+    <text x="32" y="168" class="mono" fill="#e2e8f0">• Subfolder</text>
+    <text x="32" y="188" class="mono" fill="#e2e8f0">• Folder + Tree</text>
+    <text x="32" y="208" class="mono" fill="#64748b">Toolbar / Menu</text>
+
+    <!-- Column 2: Secret Folder Security Gate -->
+    <rect x="188" y="84" width="144" height="136" rx="8" fill="#1e1b4b" fill-opacity="0.65" stroke="#8b5cf6" stroke-opacity="0.7" />
+    <text x="260" y="106" text-anchor="middle" class="mono" fill="#ddd6fe">2. Secret Gate</text>
+    <rect x="200" y="118" width="120" height="30" rx="6" fill="#090d16" stroke="#a855f7" stroke-opacity="0.6">
+      <animate attributeName="stroke-opacity" values="0.35;0.95;0.35" dur="2.4s" repeatCount="indefinite" />
+    </rect>
+    <text x="260" y="137" text-anchor="middle" class="mono" fill="#e9d5ff">Verify Password</text>
+    <text x="260" y="166" text-anchor="middle" class="mono" fill="#c4b5fd">OR Exclude Locked</text>
+    <text x="260" y="184" text-anchor="middle" class="mono" fill="#c4b5fd">Secret Folders</text>
+    <text x="260" y="208" text-anchor="middle" class="mono" fill="#34d399">Zero Key Leak</text>
+
+    <!-- Column 3: 3 Export Formats -->
+    <rect x="368" y="74" width="128" height="44" rx="7" fill="#082f49" stroke="#38bdf8" stroke-opacity="0.65" />
+    <text x="432" y="94" text-anchor="middle" class="mono" fill="#7dd3fc">Netscape HTML</text>
+    <text x="432" y="109" text-anchor="middle" class="mono" fill="#0284c7">Chrome / Firefox</text>
+
+    <rect x="368" y="130" width="128" height="44" rx="7" fill="#052e16" stroke="#10b981" stroke-opacity="0.65" />
+    <text x="432" y="150" text-anchor="middle" class="mono" fill="#6ee7b7">JSON Backup</text>
+    <text x="432" y="165" text-anchor="middle" class="mono" fill="#059669">Full Hierarchy</text>
+
+    <rect x="368" y="186" width="128" height="44" rx="7" fill="#1e1b4b" stroke="#a855f7" stroke-opacity="0.65" />
+    <text x="432" y="206" text-anchor="middle" class="mono" fill="#ddd6fe">Encrypted .enc</text>
+    <text x="432" y="221" text-anchor="middle" class="mono" fill="#a855f7">AES-256-GCM</text>
+
+    <!-- Export Guarantees -->
+    <rect x="20" y="246" width="476" height="32" rx="6" fill="#090d16" stroke="#1e293b" />
+    <text x="258" y="266" text-anchor="middle" class="mono" fill="#cbd5e1">Preserves folders, tags, notes, timestamps, customMeta &amp; secret settings</text>
+
+    <rect x="20" y="290" width="476" height="34" rx="7" fill="#090d16" stroke="#1e293b" />
+    <circle cx="38" cy="307" r="4.5" fill="#a855f7">
+      <animate attributeName="opacity" values="0.35;1;0.35" dur="2s" repeatCount="indefinite" />
+    </circle>
+    <text x="52" y="311" class="mono" fill="#94a3b8">Plaintext passwords are never stored; secret exports always verify KDF hash</text>
+  </g>
+</svg>
